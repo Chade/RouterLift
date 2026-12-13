@@ -144,13 +144,15 @@ public:
         bool moving = false;
         bool paused = false;
         bool estop = false;
+        bool minTriggered = false;
+        bool maxTriggered = false;
         float posMm = 0.0f;
         float minLimitMm = -50.0f;
         float maxLimitMm = 75.0f;
     };
 
-    AxisState lift {true, false, false, false, false, 14.5f, -50.0f, 75.0f};
-    AxisState fence {true, false, false, false, false, 22.0f, -10.0f, 150.0f};
+    AxisState lift {true, false, false, false, false, false, false, 14.5f, -50.0f, 75.0f};
+    AxisState fence {true, false, false, false, false, false, false, 22.0f, -10.0f, 150.0f};
 
     AxisState& st(AxisId id) { return (id == AxisId::Lift) ? lift : fence; }
     const AxisState& st(AxisId id) const { return (id == AxisId::Lift) ? lift : fence; }
@@ -164,7 +166,9 @@ public:
     float getPositionMm(AxisId id) const override { return st(id).posMm; }
     float getMinLimitMm(AxisId id) const override { return st(id).minLimitMm; }
     float getMaxLimitMm(AxisId id) const override { return st(id).maxLimitMm; }
-    bool isEndstopTriggered(AxisId, bool) const override { return false; }
+    bool isEndstopTriggered(AxisId id, bool isMax) const override {
+        return isMax ? st(id).maxTriggered : st(id).minTriggered;
+    }
 
     bool moveRelative(AxisId, float, float) override { return true; }
     bool moveAbsolute(AxisId, float, float) override { return true; }
@@ -267,6 +271,9 @@ void testReadOnlyStatusEndpointAndJsonEscaping() {
     h.ctrl.setFenceRefMode(FenceRefMode::ToolOuterDiameter);
     h.ctrl.setLiftRealZeroMach(2.5f); // liftDisplayMm = 14.5 - 2.5 = 12.0 mm
 
+    h.backend.lift.minTriggered = true;
+    h.backend.fence.maxTriggered = true;
+
     SafetyInputsSnapshot safety {};
     safety.spindleRunning = true;
     h.ctrl.update(safety);
@@ -278,7 +285,9 @@ void testReadOnlyStatusEndpointAndJsonEscaping() {
     ASSERT_TRUE(resp.body.find("\"mach_mm\":14.500") != std::string::npos);
     ASSERT_TRUE(resp.body.find("\"display_mm\":12.000") != std::string::npos);
     ASSERT_TRUE(resp.body.find("\"ref_mode\":\"TBL\"") != std::string::npos);
+    ASSERT_TRUE(resp.body.find("\"endstop_min\":true,\"endstop_max\":false") != std::string::npos);
     ASSERT_TRUE(resp.body.find("\"ref_mode\":\"OD\"") != std::string::npos);
+    ASSERT_TRUE(resp.body.find("\"endstop_min\":false,\"endstop_max\":true") != std::string::npos);
     ASSERT_TRUE(resp.body.find("\"display_mm\":26.000") != std::string::npos); // 22 + 8/2 = 26
     ASSERT_TRUE(resp.body.find("\"name\":\"8mm \\\"Str\\\"\\\\Bit\"") != std::string::npos);
     ASSERT_TRUE(resp.body.find("\"spindle_running\":true") != std::string::npos);
@@ -372,8 +381,8 @@ void testUiEngineWifiSubmenuFlow() {
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
     ASSERT_EQ(ui.screen(), UiScreen::SettingsMenu);
 
-    // Scroll to Wi-Fi & Web UI... (index 10)
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 10, 0}, 40);
+    // Scroll to Wi-Fi & Web UI... (index 11 after adding Ultrafine)
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 11, 0}, 40);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 50);
     ASSERT_EQ(ui.screen(), UiScreen::WifiMenu);
     ASSERT_TRUE(canvas.containsText("WiFi: OFF"));
@@ -408,12 +417,219 @@ void testUiEngineWifiSubmenuFlow() {
     ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
 }
 
+void testInputTestDiagnosticsMenu() {
+    MemoryFileSystem fs;
+    HostWebCodec codec;
+    StorageManager storage(fs, codec);
+    storage.begin();
+
+    FakeMotionBackend backend;
+    backend.lift.minTriggered = true;
+    backend.lift.maxTriggered = false;
+    backend.fence.minTriggered = true;
+
+    MotionController ctrl(backend, storage);
+    HomingOrchestrator homing(backend, ctrl, storage);
+    ProbeOrchestrator probe(backend, ctrl, storage);
+    MockDisplayCanvas canvas;
+    UiEngine ui(canvas, ctrl, homing, probe, storage);
+
+    SafetyInputsSnapshot safety {};
+    auto send = [&](InputEvent ev, uint32_t nowMs) {
+        ui.handleEvent(ev, nowMs);
+        ctrl.update(safety);
+        ui.render(nowMs);
+    };
+
+    ui.render(0);
+
+    // TopMenu -> Input Test (index 6)
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 10);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 6, 0}, 20);
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
+    ASSERT_EQ(ui.screen(), UiScreen::InputTestMenu);
+    ASSERT_TRUE(canvas.containsText("INPUT TEST"));
+    ASSERT_TRUE(canvas.containsText("Lift Min:  TRIG"));
+    ASSERT_TRUE(canvas.containsText("Lift Max:  open"));
+    ASSERT_TRUE(canvas.containsText("Fence Min: TRIG"));
+
+    // Scroll down to inspect Fence Max (N/A), E-Stop, Spindle, Probe, Axis Btn, Enc Btn
+    safety.estopActive = true;
+    safety.spindleRunning = true;
+    safety.probeTriggered = true;
+    safety.btnAxisSwapPressed = true;
+    safety.btnEncoderSwPressed = true;
+    ctrl.update(safety);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 40);
+    ASSERT_EQ(ctrl.snapshot().state, SystemState::Estop);
+    ASSERT_EQ(ui.screen(), UiScreen::InputTestMenu);
+    ASSERT_TRUE(canvas.containsText("INPUT TEST [ESTOP]"));
+    ASSERT_TRUE(canvas.containsText("Fence Max: N/A"));
+    ASSERT_TRUE(canvas.containsText("E-Stop:    TRIG*"));
+    ASSERT_TRUE(canvas.containsText("Spindle:   RUN"));
+
+    // Scroll to bottom rows (Probe, Axis Btn, Enc Btn)
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 50);
+    ASSERT_TRUE(canvas.containsText("Probe:     TRIG"));
+    ASSERT_TRUE(canvas.containsText("Axis Btn:  HELD"));
+    ASSERT_TRUE(canvas.containsText("Enc Btn:   HELD"));
+
+    // Release E-Stop physical switch and clear latch via OK while staying in InputTestMenu
+    safety.estopActive = false;
+    safety.spindleRunning = false;
+    safety.probeTriggered = false;
+    safety.btnAxisSwapPressed = false;
+    safety.btnEncoderSwPressed = false;
+    ctrl.update(safety);
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 60);
+    ASSERT_EQ(ctrl.snapshot().state, SystemState::Idle);
+    ASSERT_EQ(ui.screen(), UiScreen::InputTestMenu);
+    ASSERT_TRUE(canvas.containsText("INPUT TEST"));
+
+    // Exit InputTestMenu -> TopMenu -> hold MenuBack -> MainOperating
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 70);
+    ASSERT_EQ(ui.screen(), UiScreen::TopMenu);
+    send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 80);
+    ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
+}
+
+void testSetupWizardFirstBootAndResetFlow() {
+    MemoryFileSystem fs;
+    HostWebCodec codec;
+    StorageManager storage(fs, codec);
+    storage.begin();
+
+    FakeMotionBackend backend;
+    MotionController ctrl(backend, storage);
+    HomingOrchestrator homing(backend, ctrl, storage);
+    ProbeOrchestrator probe(backend, ctrl, storage);
+    MockDisplayCanvas canvas;
+    UiEngine ui(canvas, ctrl, homing, probe, storage);
+
+    int appliedCount = 0;
+    SystemConfig lastApplied {};
+    ui.setConfigAppliedCallback([&](const SystemConfig& cfg) {
+        ++appliedCount;
+        lastApplied = cfg;
+    });
+
+    SafetyInputsSnapshot safety {};
+    auto send = [&](InputEvent ev, uint32_t nowMs) {
+        ui.handleEvent(ev, nowMs);
+        ctrl.update(safety);
+        ui.render(nowMs);
+    };
+
+    // Fresh defaults -> startSetupWizardIfNeeded() opens Step 0
+    ASSERT_FALSE(storage.getConfig().setupWizardDone);
+    ASSERT_TRUE(ui.startSetupWizardIfNeeded());
+    ui.render(0);
+    ASSERT_EQ(ui.screen(), UiScreen::SetupWizard);
+    ASSERT_TRUE(canvas.containsText("SETUP WIZARD"));
+
+    // Step 0 -> Step 1 (Lift steps/rev): 200 -> 400
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 10);
+    ASSERT_TRUE(canvas.containsText("SETUP 1/8: Lift"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 20);
+    ASSERT_TRUE(canvas.containsText("400"));
+
+    // Step 2 (Lift microsteps): 16 -> 32
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
+    ASSERT_TRUE(canvas.containsText("SETUP 2/8: Lift"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 40);
+    ASSERT_TRUE(canvas.containsText("32"));
+
+    // Step 3 (Lift gear ratio): 1.00 -> 1.50
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 50);
+    ASSERT_TRUE(canvas.containsText("SETUP 3/8: Lift"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 10, 0}, 60);
+    ASSERT_TRUE(canvas.containsText("1.50"));
+
+    // Step 4 (Lift mm/rev): 4.00 -> 5.00
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 70);
+    ASSERT_TRUE(canvas.containsText("SETUP 4/8: Lift"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 4, 0}, 80);
+    ASSERT_TRUE(canvas.containsText("5.00 mm"));
+
+    // Step 5 (Fence steps/rev): keep 200
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 90);
+    ASSERT_TRUE(canvas.containsText("SETUP 5/8: Fence"));
+    ASSERT_TRUE(canvas.containsText("200"));
+
+    // Step 6 (Fence microsteps): 16 -> 8
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 100);
+    ASSERT_TRUE(canvas.containsText("SETUP 6/8: Fence"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 110);
+    ASSERT_TRUE(canvas.containsText("8"));
+
+    // Step 7 (Fence gear ratio): 1.00 -> 2.00
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 120);
+    ASSERT_TRUE(canvas.containsText("SETUP 7/8: Fence"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 20, 0}, 130);
+    ASSERT_TRUE(canvas.containsText("2.00"));
+
+    // Step 8 (Fence mm/rev): 8.00 -> 10.00
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 140);
+    ASSERT_TRUE(canvas.containsText("SETUP 8/8: Fence"));
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 8, 0}, 150);
+    ASSERT_TRUE(canvas.containsText("10.00 mm"));
+
+    // Step 9 (Confirm) -> Save
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 160);
+    ASSERT_TRUE(canvas.containsText("SETUP: CONFIRM"));
+    ASSERT_TRUE(canvas.containsText("Z:400/32 g1.5 5.00"));
+    ASSERT_TRUE(canvas.containsText("X:200/8 g2.0 10.00"));
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 170);
+
+    ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
+    ASSERT_EQ(appliedCount, 1);
+    const SystemConfig saved = storage.getConfig();
+    ASSERT_TRUE(saved.setupWizardDone);
+    ASSERT_EQ(saved.lift.stepsPerRev, 400u);
+    ASSERT_EQ(saved.lift.microsteps, 32u);
+    ASSERT_NEAR(saved.lift.gearRatio, 1.50f, 1e-4f);
+    ASSERT_NEAR(saved.lift.mmPerRev, 5.00f, 1e-4f);
+    ASSERT_EQ(saved.fence.stepsPerRev, 200u);
+    ASSERT_EQ(saved.fence.microsteps, 8u);
+    ASSERT_NEAR(saved.fence.gearRatio, 2.00f, 1e-4f);
+    ASSERT_NEAR(saved.fence.mmPerRev, 10.00f, 1e-4f);
+    ASSERT_NEAR(lastApplied.lift.mmPerRev, 5.00f, 1e-4f);
+    ASSERT_FALSE(ui.startSetupWizardIfNeeded());
+
+    // Settings -> Reset Defaults (index 12 after adding Ultrafine) -> YES -> auto-launches SetupWizard
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 180);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 190); // Settings
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 200);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 12, 0}, 210); // Reset Defaults
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 220);
+    ASSERT_EQ(ui.screen(), UiScreen::ConfirmDialog);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 230); // YES
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 240);
+
+    ASSERT_EQ(ui.screen(), UiScreen::SetupWizard);
+    ASSERT_FALSE(storage.getConfig().setupWizardDone);
+
+    // Skipping at Step 0 via MenuBack marks setupWizardDone=true and returns to MainOperating
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 250);
+    ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
+    ASSERT_TRUE(storage.getConfig().setupWizardDone);
+
+    // Cycle step mode on MainOperating: Coarse -> Fine -> Ultrafine (renders 2 decimals + ULTRA)
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 260);
+    ASSERT_TRUE(canvas.containsText("Step: 0.10mm (FINE)"));
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 270);
+    ASSERT_TRUE(canvas.containsText("Step: 0.01mm (ULTRA)"));
+    ASSERT_TRUE(canvas.containsText("+14.50 mm"));
+}
+
 } // namespace
 
 int main() {
     testReadOnlyStatusEndpointAndJsonEscaping();
     testConfigToolsPresetsEndpointsAndSafetyBoundary();
     testUiEngineWifiSubmenuFlow();
+    testInputTestDiagnosticsMenu();
+    testSetupWizardFirstBootAndResetFlow();
 
     std::printf("Phase 6 host tests: %d run, %d failed\n", gTestsRun, gTestsFailed);
     return (gTestsFailed == 0) ? 0 : 1;

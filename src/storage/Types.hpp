@@ -69,6 +69,7 @@ struct UiConfig {
     uint32_t menuExitHoldMs = 700;
     float coarseStepMm = 1.0f;
     float fineStepMm = 0.1f;
+    float ultrafineStepMm = 0.01f;
 };
 
 /// Pushbutton and status indicator LED configuration.
@@ -83,8 +84,8 @@ struct IndicatorConfig {
 /// Per-axis homing sequence parameters.
 struct HomingConfig {
     HomingStrategy strategy = HomingStrategy::Min;
-    float fastVelocityMmS = 20.0f;
-    float slowVelocityMmS = 4.0f;
+    float fastVelocityMmS = 15.0f;
+    float slowVelocityMmS = 5.0f;
     float retractMm = 5.0f;
     float backoffMm = 2.0f;
     float maxTravelMm = 150.0f;
@@ -104,7 +105,7 @@ struct LiftConfig {
     uint32_t stepsPerRev = 200;
     uint8_t microsteps = 16;
     float gearRatio = 1.0f;
-    float mmPerRev = 4.0f;
+    float mmPerRev = 5.0f;
     float jogVelocityMmS = 25.0f;
     float moveVelocityMmS = 30.0f;
     float accelMmS2 = 200.0f;
@@ -116,8 +117,8 @@ struct LiftConfig {
     BacklashConfig backlash {};
     HomingConfig homing {
         HomingStrategy::MinThenMax,
-        20.0f,
-        4.0f,
+        15.0f,
+        5.0f,
         5.0f,
         2.0f,
         150.0f,
@@ -130,12 +131,12 @@ struct FenceConfig {
     uint32_t stepsPerRev = 200;
     uint8_t microsteps = 16;
     float gearRatio = 1.0f;
-    float mmPerRev = 8.0f;
-    float jogVelocityMmS = 40.0f;
-    float moveVelocityMmS = 50.0f;
-    float accelMmS2 = 400.0f;
-    float decelMmS2 = 400.0f;
-    float fastStopDecelMmS2 = 1500.0f;
+    float mmPerRev = 5.0f;
+    float jogVelocityMmS = 25.0f;
+    float moveVelocityMmS = 30.0f;
+    float accelMmS2 = 200.0f;
+    float decelMmS2 = 200.0f;
+    float fastStopDecelMmS2 = 1000.0f;
     bool hasMaxEndstop = false;
     float minMm = -10.0f;
     float maxMm = 150.0f;
@@ -147,7 +148,7 @@ struct FenceConfig {
     BacklashConfig backlash {};
     HomingConfig homing {
         HomingStrategy::Min,
-        30.0f,
+        15.0f,
         5.0f,
         5.0f,
         2.0f,
@@ -158,7 +159,8 @@ struct FenceConfig {
 
 /// Two-stage tool-length probe configuration.
 struct ProbeConfig {
-    bool activeLow = true;
+    bool activeLow = false;     // NC switch to GND: closed=LOW (clear), opens=HIGH (triggered)
+    bool pullUp = true;         // Internal pull-up (false => pull-down)
     uint32_t debounceMs = 15;
     float offsetMm = 19.0f;
     float liftStartMm = -30.0f;
@@ -170,8 +172,10 @@ struct ProbeConfig {
 
 /// Safety input polarity, debounce, and interlock configuration.
 struct SafetyConfig {
-    bool estopActiveLow = true;
-    bool spindleSensorActiveLow = true;
+    bool estopActiveLow = false;        // NC E-Stop to GND: closed=LOW (clear), opens=HIGH (triggered)
+    bool estopPullUp = true;            // Internal pull-up (false => pull-down)
+    bool spindleSensorActiveLow = true; // Active-low open-collector/switch to GND by default
+    bool spindleSensorPullUp = true;    // Internal pull-up (false => pull-down)
     uint32_t spindleDebounceMs = 50;
     bool blockJogWhileSpindleRunning = false;
 };
@@ -229,13 +233,15 @@ struct PinMapConfig {
     bool liftStepInverse = false;
     bool liftDirInverse = false;
     bool liftEnableInverse = true;
-    bool liftEndstopActiveLow = true;
+    bool liftEndstopActiveLow = false; // NC endstops to GND: closed=LOW (clear), opens=HIGH (triggered)
+    bool liftEndstopPullUp = true;
     uint32_t liftEndstopDebounceUs = 25000;
 
     bool fenceStepInverse = false;
     bool fenceDirInverse = false;
     bool fenceEnableInverse = true;
-    bool fenceEndstopActiveLow = true;
+    bool fenceEndstopActiveLow = false; // NC endstops to GND: closed=LOW (clear), opens=HIGH (triggered)
+    bool fenceEndstopPullUp = true;
     uint32_t fenceEndstopDebounceUs = 25000;
 };
 
@@ -244,6 +250,7 @@ struct SystemConfig {
     static constexpr uint32_t CURRENT_SCHEMA_VERSION = 1;
 
     uint32_t schemaVersion = CURRENT_SCHEMA_VERSION;
+    bool setupWizardDone = false;
     UiConfig ui {};
     IndicatorConfig indicators {};
     PinMapConfig pins {};

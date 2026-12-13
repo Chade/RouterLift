@@ -210,11 +210,13 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
     }
 
     cJSON_AddNumberToObject(root.get(), "schema_version", cfg.schemaVersion);
+    cJSON_AddBoolToObject(root.get(), "setup_wizard_done", cfg.setupWizardDone);
 
     if (cJSON* ui = cJSON_AddObjectToObject(root.get(), "ui")) {
         cJSON_AddNumberToObject(ui, "menu_exit_hold_ms", cfg.ui.menuExitHoldMs);
         cJSON_AddNumberToObject(ui, "coarse_step_mm", cfg.ui.coarseStepMm);
         cJSON_AddNumberToObject(ui, "fine_step_mm", cfg.ui.fineStepMm);
+        cJSON_AddNumberToObject(ui, "ultrafine_step_mm", cfg.ui.ultrafineStepMm);
     }
 
     if (cJSON* ind = cJSON_AddObjectToObject(root.get(), "indicators")) {
@@ -255,11 +257,13 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
         cJSON_AddBoolToObject(pins, "lift_dir_inverse", cfg.pins.liftDirInverse);
         cJSON_AddBoolToObject(pins, "lift_enable_inverse", cfg.pins.liftEnableInverse);
         cJSON_AddBoolToObject(pins, "lift_endstop_active_low", cfg.pins.liftEndstopActiveLow);
+        cJSON_AddBoolToObject(pins, "lift_endstop_pull_up", cfg.pins.liftEndstopPullUp);
         cJSON_AddNumberToObject(pins, "lift_endstop_debounce_us", cfg.pins.liftEndstopDebounceUs);
         cJSON_AddBoolToObject(pins, "fence_step_inverse", cfg.pins.fenceStepInverse);
         cJSON_AddBoolToObject(pins, "fence_dir_inverse", cfg.pins.fenceDirInverse);
         cJSON_AddBoolToObject(pins, "fence_enable_inverse", cfg.pins.fenceEnableInverse);
         cJSON_AddBoolToObject(pins, "fence_endstop_active_low", cfg.pins.fenceEndstopActiveLow);
+        cJSON_AddBoolToObject(pins, "fence_endstop_pull_up", cfg.pins.fenceEndstopPullUp);
         cJSON_AddNumberToObject(pins, "fence_endstop_debounce_us", cfg.pins.fenceEndstopDebounceUs);
     }
 
@@ -280,6 +284,7 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
 
     if (cJSON* probe = cJSON_AddObjectToObject(root.get(), "probe")) {
         cJSON_AddBoolToObject(probe, "active_low", cfg.probe.activeLow);
+        cJSON_AddBoolToObject(probe, "pull_up", cfg.probe.pullUp);
         cJSON_AddNumberToObject(probe, "debounce_ms", cfg.probe.debounceMs);
         cJSON_AddNumberToObject(probe, "offset_mm", cfg.probe.offsetMm);
         cJSON_AddNumberToObject(probe, "lift_start_mm", cfg.probe.liftStartMm);
@@ -291,7 +296,9 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
 
     if (cJSON* safety = cJSON_AddObjectToObject(root.get(), "safety")) {
         cJSON_AddBoolToObject(safety, "estop_active_low", cfg.safety.estopActiveLow);
+        cJSON_AddBoolToObject(safety, "estop_pull_up", cfg.safety.estopPullUp);
         cJSON_AddBoolToObject(safety, "spindle_sensor_active_low", cfg.safety.spindleSensorActiveLow);
+        cJSON_AddBoolToObject(safety, "spindle_sensor_pull_up", cfg.safety.spindleSensorPullUp);
         cJSON_AddNumberToObject(safety, "spindle_debounce_ms", cfg.safety.spindleDebounceMs);
         cJSON_AddBoolToObject(safety, "block_jog_while_spindle_running", cfg.safety.blockJogWhileSpindleRunning);
     }
@@ -319,11 +326,13 @@ bool JsonCodec::deserializeConfig(const std::string& text,
 
     SystemConfig cfg = SystemConfig::makeDefaults();
     readUInt32(root.get(), "schema_version", cfg.schemaVersion);
+    readBool(root.get(), "setup_wizard_done", cfg.setupWizardDone);
 
     if (const cJSON* ui = cJSON_GetObjectItemCaseSensitive(root.get(), "ui"); cJSON_IsObject(ui)) {
         readUInt32(ui, "menu_exit_hold_ms", cfg.ui.menuExitHoldMs);
         readFloat(ui, "coarse_step_mm", cfg.ui.coarseStepMm);
         readFloat(ui, "fine_step_mm", cfg.ui.fineStepMm);
+        readFloat(ui, "ultrafine_step_mm", cfg.ui.ultrafineStepMm);
     }
 
     if (const cJSON* ind = cJSON_GetObjectItemCaseSensitive(root.get(), "indicators"); cJSON_IsObject(ind)) {
@@ -364,11 +373,13 @@ bool JsonCodec::deserializeConfig(const std::string& text,
         readBool(pins, "lift_dir_inverse", cfg.pins.liftDirInverse);
         readBool(pins, "lift_enable_inverse", cfg.pins.liftEnableInverse);
         readBool(pins, "lift_endstop_active_low", cfg.pins.liftEndstopActiveLow);
+        readBool(pins, "lift_endstop_pull_up", cfg.pins.liftEndstopPullUp);
         readUInt32(pins, "lift_endstop_debounce_us", cfg.pins.liftEndstopDebounceUs);
         readBool(pins, "fence_step_inverse", cfg.pins.fenceStepInverse);
         readBool(pins, "fence_dir_inverse", cfg.pins.fenceDirInverse);
         readBool(pins, "fence_enable_inverse", cfg.pins.fenceEnableInverse);
         readBool(pins, "fence_endstop_active_low", cfg.pins.fenceEndstopActiveLow);
+        readBool(pins, "fence_endstop_pull_up", cfg.pins.fenceEndstopPullUp);
         readUInt32(pins, "fence_endstop_debounce_us", cfg.pins.fenceEndstopDebounceUs);
     }
 
@@ -387,6 +398,7 @@ bool JsonCodec::deserializeConfig(const std::string& text,
 
     if (const cJSON* probe = cJSON_GetObjectItemCaseSensitive(root.get(), "probe"); cJSON_IsObject(probe)) {
         readBool(probe, "active_low", cfg.probe.activeLow);
+        readBool(probe, "pull_up", cfg.probe.pullUp);
         readUInt32(probe, "debounce_ms", cfg.probe.debounceMs);
         readFloat(probe, "offset_mm", cfg.probe.offsetMm);
         readFloat(probe, "lift_start_mm", cfg.probe.liftStartMm);
@@ -398,7 +410,9 @@ bool JsonCodec::deserializeConfig(const std::string& text,
 
     if (const cJSON* safety = cJSON_GetObjectItemCaseSensitive(root.get(), "safety"); cJSON_IsObject(safety)) {
         readBool(safety, "estop_active_low", cfg.safety.estopActiveLow);
+        readBool(safety, "estop_pull_up", cfg.safety.estopPullUp);
         readBool(safety, "spindle_sensor_active_low", cfg.safety.spindleSensorActiveLow);
+        readBool(safety, "spindle_sensor_pull_up", cfg.safety.spindleSensorPullUp);
         readUInt32(safety, "spindle_debounce_ms", cfg.safety.spindleDebounceMs);
         readBool(safety, "block_jog_while_spindle_running", cfg.safety.blockJogWhileSpindleRunning);
     }

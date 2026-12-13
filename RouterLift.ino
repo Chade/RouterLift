@@ -36,6 +36,7 @@ RouterLift::WebUiServer gWebServer(gStorage, gController, gHoming, gProbe);
 RouterLift::UiEngine gUi(gDisplay, gController, gHoming, gProbe, gStorage, &gWebServer);
 
 bool gStorageReady = false;
+bool gLastWizardDone = false;
 uint32_t gLastUiRenderMs = 0;
 std::string gSerialBuffer;
 std::vector<RouterLift::InputEvent> gEventBuffer;
@@ -254,7 +255,7 @@ void handleSerialCommand(const std::string& cmd) {
         return;
     }
     if (cmd == "help") {
-        Serial.println("Commands: help | status | state | pins | hw-status | led-test | wifi <on|off|status|reset-ap> | axis <lift|fence> | mode <rel|abs> | step | jog <lift|fence> <mm> | goto <mm> | home <lift|fence|both> | probe | probe-confirm | probe-cancel | probe-status | recal-dismiss | zero-real | zero-work | recall-real | tool-add <name> <dia> | tool-select <id|none> | fence-ref <center|od> | tool-change | preset-save <name> | preset-go <name> | pause | abort | stop | estop | clear-estop | dump-config | dump-tools | dump-presets | reset-defaults | self-test");
+        Serial.println("Commands: help | status | state | pins | hw-status | led-test | wifi <on|off|status|reset-ap> | wizard | axis <lift|fence> | mode <rel|abs> | step | jog <lift|fence> <mm> | goto <mm> | home <lift|fence|both> | probe | probe-confirm | probe-cancel | probe-status | recal-dismiss | zero-real | zero-work | recall-real | tool-add <name> <dia> | tool-select <id|none> | fence-ref <center|od> | tool-change | preset-save <name> | preset-go <name> | pause | abort | stop | estop | clear-estop | dump-config | dump-tools | dump-presets | reset-defaults | self-test");
     } else if (cmd == "status") {
         printBootSummary();
     } else if (cmd == "state") {
@@ -407,8 +408,15 @@ void handleSerialCommand(const std::string& cmd) {
     } else if (cmd == "dump-presets") {
         Serial.println(gStorage.exportPresetsJson().c_str());
     } else if (cmd == "reset-defaults") {
-        Serial.println(gStorage.resetConfigToDefaults() ? "Config reset to defaults."
-                                                        : "Failed to reset config.");
+        if (gStorage.resetConfigToDefaults()) {
+            gUi.startSetupWizard();
+            Serial.println("Config reset to defaults (Setup Wizard started).");
+        } else {
+            Serial.println("Failed to reset config.");
+        }
+    } else if (cmd == "wizard") {
+        gUi.startSetupWizard();
+        Serial.println("Setup Wizard started on OLED.");
     } else if (cmd.rfind("wifi ", 0) == 0) {
         const std::string arg = cmd.substr(5);
         if (arg == "on") {
@@ -472,6 +480,19 @@ void setup() {
         if (!gDisplay.begin(cfg.pins)) {
             Serial.println("WARN: OLED display initialization failed!");
         }
+        gUi.setConfigAppliedCallback([](const RouterLift::SystemConfig& appliedCfg) {
+            abortAllSequences();
+            if (!gAxes.begin(appliedCfg)) {
+                Serial.println("ERROR: Failed to re-initialize AxisManager with updated kinematics!");
+            } else {
+                Serial.println("Axis kinematics updated and applied live.");
+            }
+            gController.update(gInputs.safetySnapshot());
+        });
+        gLastWizardDone = cfg.setupWizardDone;
+        if (gUi.startSetupWizardIfNeeded()) {
+            Serial.println("First-boot Setup Wizard started on OLED.");
+        }
         const uint32_t nowMs = millis();
         gController.update(gInputs.safetySnapshot());
         applyLedDirectives(nowMs);
@@ -509,6 +530,12 @@ void loop() {
         }
 
         applyLedDirectives(nowMs);
+
+        const bool wizDone = gStorage.getConfig().setupWizardDone;
+        if (gLastWizardDone && !wizDone && gUi.screen() != RouterLift::UiScreen::SetupWizard) {
+            gUi.startSetupWizard();
+        }
+        gLastWizardDone = wizDone;
 
         if (!gEventBuffer.empty() || (nowMs - gLastUiRenderMs) >= kUiRefreshIntervalMs) {
             gUi.render(nowMs);

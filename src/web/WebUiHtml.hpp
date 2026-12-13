@@ -112,6 +112,7 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase}
         <div class="kv"><span>Machine Pos</span><strong id="stLiftMach">--</strong></div>
         <div class="kv"><span>Real Zero Set</span><strong id="stLiftZero">--</strong></div>
         <div class="kv"><span>Moving / Paused</span><strong id="stLiftMot">--</strong></div>
+        <div class="kv"><span>Endstops (Min/Max)</span><strong id="stLiftEndstops">--</strong></div>
       </div>
       <div class="card">
         <h2>Fence (X) <span id="stFenceBadge" class="pill">--</span></h2>
@@ -120,6 +121,7 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase}
         <div class="kv"><span>Machine Pos</span><strong id="stFenceMach">--</strong></div>
         <div class="kv"><span>Active Tool</span><strong id="stTool">--</strong></div>
         <div class="kv"><span>Moving / Paused</span><strong id="stFenceMot">--</strong></div>
+        <div class="kv"><span>Endstops (Min/Max)</span><strong id="stFenceEndstops">--</strong></div>
       </div>
     </div>
     <div class="grid">
@@ -268,6 +270,7 @@ async function refreshStatus(){
     $('stLiftMach').textContent = Number(s.lift.mach_mm).toFixed(2) + ' mm';
     $('stLiftZero').textContent = s.lift.real_zero_set ? 'Yes' : 'No';
     $('stLiftMot').textContent = (s.lift.moving?'Yes':'No') + ' / ' + (s.lift.paused?'Yes':'No');
+    $('stLiftEndstops').textContent = (s.lift.endstop_min?'TRIG':'open') + ' / ' + (s.lift.endstop_max?'TRIG':'open');
 
     setPill($('stFenceBadge'), s.fence.homed?'ok':'warn', s.fence.homed?'HOMED':'UNHOMED');
     $('stFenceDisp').textContent = Number(s.fence.display_mm).toFixed(2) + ' mm';
@@ -275,6 +278,7 @@ async function refreshStatus(){
     $('stFenceMach').textContent = Number(s.fence.mach_mm).toFixed(2) + ' mm';
     $('stTool').textContent = s.active_tool ? (s.active_tool.name + ' (' + Number(s.active_tool.diameter_mm).toFixed(1) + ' mm)') : 'None';
     $('stFenceMot').textContent = (s.fence.moving?'Yes':'No') + ' / ' + (s.fence.paused?'Yes':'No');
+    $('stFenceEndstops').textContent = (s.fence.endstop_min?'TRIG':'open') + ' / ' + (s.fence.endstop_max?'TRIG':'open');
 
     $('stEstop').textContent = s.safety.estop_active ? 'TRIGGERED' : 'Clear';
     $('stSpindle').textContent = s.safety.spindle_running ? 'RUNNING' : 'Stopped';
@@ -298,7 +302,8 @@ const CFG_SECTIONS = [
   {title:'UI & Steps', open:true, path:['ui'], fields:[
     ['menu_exit_hold_ms','Menu Exit Hold (ms)','int'],
     ['coarse_step_mm','Coarse Step (mm)','float'],
-    ['fine_step_mm','Fine Step (mm)','float']
+    ['fine_step_mm','Fine Step (mm)','float'],
+    ['ultrafine_step_mm','Ultrafine Step (mm)','float']
   ]},
   {title:'Indicators / LEDs', path:['indicators'], fields:[
     ['active_high','Active High','bool'],
@@ -368,6 +373,7 @@ const CFG_SECTIONS = [
   ]},
   {title:'Auto Tool Probe', path:['probe'], fields:[
     ['active_low','Active Low','bool'],
+    ['pull_up','Internal Pull-Up','bool'],
     ['debounce_ms','Debounce (ms)','int'],
     ['offset_mm','Offset (mm)','float'],
     ['lift_start_mm','Lift Start (mm)','float'],
@@ -378,7 +384,9 @@ const CFG_SECTIONS = [
   ]},
   {title:'Safety & Interlocks', path:['safety'], fields:[
     ['estop_active_low','E-Stop Active Low','bool'],
+    ['estop_pull_up','E-Stop Pull-Up','bool'],
     ['spindle_sensor_active_low','Spindle Active Low','bool'],
+    ['spindle_sensor_pull_up','Spindle Pull-Up','bool'],
     ['spindle_debounce_ms','Spindle Debounce (ms)','int'],
     ['block_jog_while_spindle_running','Block Jog While Spindle Runs','bool']
   ]},
@@ -404,10 +412,10 @@ const CFG_SECTIONS = [
     ['led_onboard_rgb','Onboard RGB GPIO','int'],
     ['lift_step_inverse','Lift Step Inverse','bool'],['lift_dir_inverse','Lift Dir Inverse','bool'],
     ['lift_enable_inverse','Lift Enable Inverse','bool'],['lift_endstop_active_low','Lift Endstop Active Low','bool'],
-    ['lift_endstop_debounce_us','Lift Endstop Debounce (us)','int'],
+    ['lift_endstop_pull_up','Lift Endstop Pull-Up','bool'],['lift_endstop_debounce_us','Lift Endstop Debounce (us)','int'],
     ['fence_step_inverse','Fence Step Inverse','bool'],['fence_dir_inverse','Fence Dir Inverse','bool'],
     ['fence_enable_inverse','Fence Enable Inverse','bool'],['fence_endstop_active_low','Fence Endstop Active Low','bool'],
-    ['fence_endstop_debounce_us','Fence Endstop Debounce (us)','int']
+    ['fence_endstop_pull_up','Fence Endstop Pull-Up','bool'],['fence_endstop_debounce_us','Fence Endstop Debounce (us)','int']
   ]}
 ];
 

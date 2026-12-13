@@ -88,6 +88,7 @@ public:
             << "schema=" << cfg.schemaVersion << "\n"
             << "coarse=" << cfg.ui.coarseStepMm << "\n"
             << "fine=" << cfg.ui.fineStepMm << "\n"
+            << "ultrafine=" << cfg.ui.ultrafineStepMm << "\n"
             << "lift_backoff=" << cfg.lift.homing.backoffMm << "\n"
             << "lift_min=" << cfg.lift.minMm << "\n"
             << "lift_max=" << cfg.lift.maxMm << "\n"
@@ -115,6 +116,7 @@ public:
             if (k == "schema") cfg.schemaVersion = static_cast<uint32_t>(std::stoul(v));
             else if (k == "coarse") cfg.ui.coarseStepMm = std::stof(v);
             else if (k == "fine") cfg.ui.fineStepMm = std::stof(v);
+            else if (k == "ultrafine") cfg.ui.ultrafineStepMm = std::stof(v);
             else if (k == "lift_backoff") cfg.lift.homing.backoffMm = std::stof(v);
             else if (k == "lift_min") cfg.lift.minMm = std::stof(v);
             else if (k == "lift_max") cfg.lift.maxMm = std::stof(v);
@@ -227,7 +229,7 @@ void testConfigValidationAndSanitization() {
         ASSERT_TRUE(bad.lift.minMm < bad.lift.maxMm);
     }
 
-    // Reject fineStep > coarseStep
+    // Reject fineStep > coarseStep and ultrafineStep > fineStep
     {
         SystemConfig bad = cfg;
         bad.ui.coarseStepMm = 0.5f;
@@ -236,6 +238,15 @@ void testConfigValidationAndSanitization() {
         sanitizeConfig(bad);
         ASSERT_TRUE(validateConfig(bad).ok);
         ASSERT_TRUE(bad.ui.fineStepMm <= bad.ui.coarseStepMm);
+    }
+    {
+        SystemConfig bad = cfg;
+        bad.ui.fineStepMm = 0.05f;
+        bad.ui.ultrafineStepMm = 0.1f;
+        ASSERT_FALSE(validateConfig(bad).ok);
+        sanitizeConfig(bad);
+        ASSERT_TRUE(validateConfig(bad).ok);
+        ASSERT_TRUE(bad.ui.ultrafineStepMm <= bad.ui.fineStepMm);
     }
 
     // Reject dual-endstop homing when fence lacks max endstop
@@ -439,6 +450,21 @@ void testPinMapValidation() {
         ASSERT_TRUE(validateConfig(bad).ok);
         ASSERT_TRUE(bad.pins.fenceEndstopMax >= 0);
     }
+
+    // First-boot Setup Wizard defaults to not completed
+    ASSERT_FALSE(defaults.setupWizardDone);
+
+    // Default safety inputs (E-Stop, Probe, Endstops) are NC fail-safe to GND with internal pull-up
+    ASSERT_FALSE(defaults.safety.estopActiveLow);
+    ASSERT_TRUE(defaults.safety.estopPullUp);
+    ASSERT_FALSE(defaults.probe.activeLow);
+    ASSERT_TRUE(defaults.probe.pullUp);
+    ASSERT_FALSE(defaults.pins.liftEndstopActiveLow);
+    ASSERT_TRUE(defaults.pins.liftEndstopPullUp);
+    ASSERT_FALSE(defaults.pins.fenceEndstopActiveLow);
+    ASSERT_TRUE(defaults.pins.fenceEndstopPullUp);
+    ASSERT_TRUE(defaults.safety.spindleSensorActiveLow);
+    ASSERT_TRUE(defaults.safety.spindleSensorPullUp);
 }
 
 } // namespace

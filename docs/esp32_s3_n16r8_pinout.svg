@@ -466,7 +466,7 @@
 <line x1="885" y1="1046" x2="885" y2="1164" stroke="#334155" stroke-width="1.5"/>
 <text x="905" y="1056" fill="#f59e0b" font-size="14" font-weight="700">Hardware &amp; Wiring Notes (N16R8)</text>
 <text x="905" y="1078" fill="#cbd5e1" font-size="11.5">1. N16R8 OPI PSRAM uses GPIO33-37; GPIO35-37 on J3 are blocked in firmware validation.</text>
-<text x="905" y="1098" fill="#cbd5e1" font-size="11.5">2. All inputs default to active-low + pull-up (configurable in /config.json / Web UI).</text>
+<text x="905" y="1098" fill="#cbd5e1" font-size="11.5">2. Inputs use INPUT_PULLUP to GND: E-Stop/Probe/Endstops = NC (open=HIGH); Btns/Enc = NO (LOW).</text>
 <text x="905" y="1118" fill="#cbd5e1" font-size="11.5">3. Use current-limiting resistors (&lt;=12mA) for 3.3V LEDs, or MOSFET/NPN for 5V/12V/24V.</text>
 <text x="905" y="1138" fill="#cbd5e1" font-size="11.5">4. Shared stepper Enable supported: set pins.fence_enable = 6 (pins.lift_enable).</text>
 <text x="905" y="1158" fill="#cbd5e1" font-size="11.5">5. DevKitC-1 v1.1 moves WS2812 RGB to GPIO38 (v1.0 uses GPIO48); swap in /config.json if needed.</text>

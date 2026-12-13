@@ -39,15 +39,15 @@ The project builds on an existing project skeleton (`RouterLift.ino`, `sketch.ya
 
 ### 2.2 Sensors & Safety Inputs
 - **Tool-Length Probe:**
-  - Metal touch block mounted on the router fence; closes an electrical circuit through the metal router bit upon contact.
+  - Configured by default for a **Normally Closed (NC) fail-safe contact/loop wired to GND** with internal `INPUT_PULLUP` (`probe.active_low = false`, `probe.pull_up = true`): closed (`LOW`) in normal state, opens (`HIGH`) on contact or wire break.
   - Reuses `Stepper::ESP32::Pin` + `Stepper::ESP32::Endstop` (hardware GPIO ISR + FreeRTOS debounce task + edge callbacks) for immediate, low-latency contact detection and lift stop.
-  - Configurable input polarity (NO / NC, e.g., active-low with internal pull-up), debounce time, and vertical offset (`probe_offset_mm`) relative to the table surface.
+  - Configurable input polarity (`active_low`), internal pull mode (`pull_up`), debounce time, and vertical offset (`probe_offset_mm`) relative to the table surface.
 - **Spindle-Running Detection Input:**
   - Low-voltage digital input driven by an external current/amp-meter sensor circuit (chosen deliberately instead of switching mains AC currents).
-  - Indicates whether the router spindle is currently powered/spinning; configurable active polarity and debounce (can optionally use `ESP32::Pin` + `ESP32::Endstop` for edge notifications alongside polled safety checks).
+  - Indicates whether the router spindle is currently powered/spinning; configurable active polarity (`spindle_sensor_active_low`), internal pull mode (`spindle_sensor_pull_up`), and debounce.
 - **Emergency Stop (E-Stop):**
-  - Dedicated physical E-stop switch wired to a high-priority GPIO input (can use `ESP32::Pin` + ISR posting `StopEventId::EMERGENCY_STOP_EVENT` via `stopEventPostISR()`).
-  - Immediately invokes driver E-stop on both axes and latches the system into a safe `ESTOP` state.
+  - Dedicated physical **Normally Closed (NC) E-stop switch wired to GND** with internal `INPUT_PULLUP` (`estop_active_low = false`, `estop_pull_up = true`) on a high-priority GPIO input (`Stepper::ESP32::Pin` + ISR posting `StopEventId::EMERGENCY_STOP_EVENT` via `stopEventPostISR()`).
+  - Opening the switch or breaking the wire pulls the pin `HIGH`, immediately invoking driver E-stop on both axes and latching the system into a safe `ESTOP` state.
 
 ### 2.3 User Controls
 - **Single Rotary Encoder (with integrated push button):**
@@ -87,9 +87,9 @@ All pins below are runtime-configurable via `/config.json` (`"pins"` section); `
 | Signal Group | Logical Signal | Direction | Active State / Config | Default GPIO (N16R8) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Lift Stepper** | `LIFT_STEP`, `LIFT_DIR`, `LIFT_EN` (opt.) | Output | Managed by `MCPWM::Driver` (`PinConfig`) | `GPIO4`, `GPIO5`, `GPIO6` |
-| **Lift Endstops** | `LIFT_ENDSTOP_MIN`, `LIFT_ENDSTOP_MAX` | Input | `EndstopConfig` (polarity, pull-up, debounce) | `GPIO15`, `GPIO16` |
+| **Lift Endstops** | `LIFT_ENDSTOP_MIN`, `LIFT_ENDSTOP_MAX` | Input | `EndstopConfig` (NC to GND, `pull_up=true`, `active_low=false`) | `GPIO15`, `GPIO16` |
 | **Fence Stepper** | `FENCE_STEP`, `FENCE_DIR`, `FENCE_EN` (opt./shared) | Output | Managed by `MCPWM::Driver` (`PinConfig`) | `GPIO10`, `GPIO11`, `GPIO12` |
-| **Fence Endstops** | `FENCE_ENDSTOP_MIN`, `FENCE_ENDSTOP_MAX` (opt.) | Input | `EndstopConfig` (polarity, pull-up, debounce) | `GPIO17`, `-1` (`GPIO18` spare) |
+| **Fence Endstops** | `FENCE_ENDSTOP_MIN`, `FENCE_ENDSTOP_MAX` (opt.) | Input | `EndstopConfig` (NC to GND, `pull_up=true`, `active_low=false`) | `GPIO17`, `-1` (`GPIO18` spare) |
 | **Rotary Encoder** | `ENC_A`, `ENC_B` | Input | Quadrature, pull-up | `GPIO1`, `GPIO2` |
 | **Encoder Button** | `ENC_SW` | Input | Active-low, debounced | `GPIO7` |
 | **Menu / Back / Abort** | `BTN_MENU_BACK` | Input | Active-low, debounced | `GPIO13` |
@@ -99,9 +99,9 @@ All pins below are runtime-configurable via `/config.json` (`"pins"` section); `
 | **Status / Fault LED (Opt.)** | `LED_STATUS_FAULT` | Output | Configurable polarity / PWM | `GPIO47` |
 | **Spindle Warn LED (Opt.)** | `LED_SPINDLE_WARN` | Output | Configurable polarity / PWM | `GPIO38` |
 | **Onboard RGB LED (Opt.)** | `LED_ONBOARD_RGB` | Output | WS2812 (`GPIO48` on N16R8 DevKitC-1) | `GPIO48` |
-| **Emergency Stop** | `ESTOP_IN` | Input | Configurable (NC recommended), ISR → `StopEventLoop` | `GPIO21` |
-| **Tool-Length Probe** | `PROBE_IN` | Input | `ESP32::Endstop`, configurable polarity + debounce | `GPIO39` |
-| **Spindle Sensor** | `SPINDLE_RUN_IN` | Input | Configurable polarity + debounce | `GPIO40` |
+| **Emergency Stop** | `ESTOP_IN` | Input | NC to GND (`pull_up=true`, `active_low=false`), ISR → `StopEventLoop` | `GPIO21` |
+| **Tool-Length Probe** | `PROBE_IN` | Input | `ESP32::Endstop`, NC to GND (`pull_up=true`, `active_low=false`) | `GPIO39` |
+| **Spindle Sensor** | `SPINDLE_RUN_IN` | Input | Active-low (`pull_up=true`, `active_low=true`), configurable | `GPIO40` |
 | **OLED Display** | `SDA`, `SCL` (I²C) | Output | Configurable I²C bus | `GPIO8`, `GPIO9` |
 
 ### 2.7 ESP32-S3 DevBoard Available Pins Reference Table (N16R8 Defaults)
@@ -159,6 +159,35 @@ Complete reference of all **45 physical ESP32-S3 GPIOs** (`GPIO0`–`GPIO21` and
 - **Available Safe GPIOs:** **25 pins** (or **23 pins** if keeping `GPIO38`/`GPIO48` reserved for the onboard RGB LED), plus **5 extra pins** (`GPIO33`–`GPIO37`) if using a non-Octal PSRAM module.
 - **Estimated Project Usage:** ~**19–24 GPIOs** total (6 stepper signals [or 5 with shared `EN`], 3–4 endstops, 3 encoder, 1–2 buttons, 2–4 indicator LEDs, 1 E-stop, 1 probe, 1 spindle sensor, 2 I²C OLED pins). This fits comfortably within the 23–25 safe GPIOs without needing strapping pins (`0`, `3`, `45`, `46`) or UART0/USB pins.
 - **MCPWM Fit:** ESP32-S3 provides 2 MCPWM peripheral groups (`0` and `1`), matching Lift (`Z`) and Fence (`X`) directly (`mcpwmGroupId = -1` auto-allocation).
+
+### 2.8 Hardware Wiring & Connection Table (`+3.3V` vs. `GND`)
+All mechanical switches and buttons use internal **`INPUT_PULLUP`** resistors enabled on the ESP32-S3 (`pull_up = true`), so **none of the mechanical switches wire directly to `+3.3V`**. Safety inputs (**E-Stop**, **Tool Probe**, **Endstops**) default to **Normally Closed (NC) fail-safe wiring to `GND`** (`active_low = false`, `pull_up = true`), while user pushbuttons and encoder switches default to **Normally Open (NO) to `GND`** (`active_low = true`).
+
+| Signal | Default GPIO | Switch / Sensor Type | Internal Pull | Triggered Level | Physical Connection (`GND` vs. `+3.3V`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`ESTOP_IN`** | `GPIO21` | **NC** switch *(fail-safe)* | `INPUT_PULLUP` | `HIGH` (open / broken wire) | Wire NC contacts between **`GPIO21`** and **`GND`** |
+| **`PROBE_IN`** | `GPIO39` | **NC** probe / loop *(fail-safe)* | `PullUp` | `HIGH` (open / broken wire) | Wire NC probe switch/loop between **`GPIO39`** and **`GND`** |
+| **`LIFT_ENDSTOP_MIN`** | `GPIO15` | **NC** limit switch *(fail-safe)* | `PullUp` | `HIGH` (open / broken wire) | Wire `COM`→**`GND`**, `NC`→**`GPIO15`** |
+| **`LIFT_ENDSTOP_MAX`** | `GPIO16` | **NC** limit switch *(fail-safe)* | `PullUp` | `HIGH` (open / broken wire) | Wire `COM`→**`GND`**, `NC`→**`GPIO16`** |
+| **`FENCE_ENDSTOP_MIN`** | `GPIO17` | **NC** limit switch *(fail-safe)* | `PullUp` | `HIGH` (open / broken wire) | Wire `COM`→**`GND`**, `NC`→**`GPIO17`** |
+| **`FENCE_ENDSTOP_MAX`** | `-1` (`GPIO18` spare) | **NC** limit switch *(optional)* | `PullUp` | `HIGH` (open / broken wire) | Wire `COM`→**`GND`**, `NC`→assigned GPIO (`18`) when enabled |
+| **`SPINDLE_RUN_IN`** | `GPIO40` | Open-collector / relay (`active_low=true`) | `INPUT_PULLUP` | `LOW` (pulled to GND) | Output pulls **`GPIO40`** to **`GND`** when running *(power sensor board via `+3.3V` / `GND` as required)* |
+| **`ENC_A` / `ENC_B`** | `GPIO1`, `GPIO2` | Quadrature encoder | `INPUT_PULLUP` | `LOW` pulses | Common pin `C` → **`GND`**, `A`/`B` → **`GPIO1`/`GPIO2`** *(only connect module `VCC` to **`+3.3V`** if it has onboard pull-ups)* |
+| **`ENC_SW`** | `GPIO7` | **NO** pushbutton | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO7`** and **`GND`** |
+| **`BTN_MENU_BACK`** | `GPIO13` | **NO** pushbutton | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO13`** and **`GND`** |
+| **`BTN_AXIS_SWAP`** | `GPIO14` | **NO** pushbutton *(optional)* | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO14`** and **`GND`** |
+| **`OLED_SDA` / `OLED_SCL`** | `GPIO8`, `GPIO9` | SSD1309 I²C OLED | I²C pull-ups | — | `VCC` → **`+3.3V`**, `GND` → **`GND`**, `SDA` → **`GPIO8`**, `SCL` → **`GPIO9`** |
+
+#### Polarity & Pull-Mode Configuration Matrix (`/config.json` & Web UI)
+| Wiring Style | `*_active_low` | `*_pull_up` | ESP32 Pin Mode | Behavior |
+| :--- | :--- | :--- | :--- | :--- |
+| **NC switch to `GND`** *(default for E-Stop, Probe, Endstops)* | `false` | `true` | `INPUT_PULLUP` | Closed=`LOW` (normal); Open/cut wire=`HIGH` (**triggered**) |
+| **NO switch / NPN sensor to `GND`** *(default for Spindle, Buttons)* | `true` | `true` | `INPUT_PULLUP` | Open=`HIGH` (normal); Closed=`LOW` (**triggered**) |
+| **NO switch / PNP sensor to `+3.3V`** | `false` | `false` | `INPUT_PULLDOWN` | Open=`LOW` (normal); Driven to `+3.3V`=`HIGH` (**triggered**) |
+| **NC switch to `+3.3V`** | `true` | `false` | `INPUT_PULLDOWN` | Closed=`HIGH` (normal); Open=`LOW` (**triggered**) |
+
+> [!WARNING]
+> **3.3 V GPIO Limit:** Never connect `+5V` (or higher) logic signals or switches powered from `5V` directly to any ESP32-S3 GPIO pin. Only use **`+3.3V`** for sensor pull-ups/VCC or add level shifting / opto-isolation.
 
 ---
 
@@ -413,7 +442,8 @@ Main Screen (Live Control)
   "ui": {
     "menu_exit_hold_ms": 700,
     "coarse_step_mm": 1.0,
-    "fine_step_mm": 0.1
+    "fine_step_mm": 0.1,
+    "ultrafine_step_mm": 0.01
   },
   "indicators": {
     "active_high": true,
@@ -447,7 +477,11 @@ Main Screen (Live Control)
     "led_axis_swap": 42,
     "led_status_fault": 47,
     "led_spindle_warn": 38,
-    "led_onboard_rgb": 48
+    "led_onboard_rgb": 48,
+    "lift_endstop_active_low": false,
+    "lift_endstop_pull_up": true,
+    "fence_endstop_active_low": false,
+    "fence_endstop_pull_up": true
   },
   "lift": {
     "steps_per_rev": 200,
@@ -508,7 +542,8 @@ Main Screen (Live Control)
     }
   },
   "probe": {
-    "active_low": true,
+    "active_low": false,
+    "pull_up": true,
     "debounce_ms": 15,
     "offset_mm": 19.0,
     "lift_start_mm": -30.0,
@@ -518,8 +553,10 @@ Main Screen (Live Control)
     "retract_mm": 5.0
   },
   "safety": {
-    "estop_active_low": true,
+    "estop_active_low": false,
+    "estop_pull_up": true,
     "spindle_sensor_active_low": true,
+    "spindle_sensor_pull_up": true,
     "spindle_debounce_ms": 50,
     "block_jog_while_spindle_running": false
   },

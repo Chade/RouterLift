@@ -23,14 +23,15 @@ Stepper::Generic::Homing::Strategy toDriverStrategy(HomingStrategy s) {
 Stepper::Generic::EndstopConfig makeEndstopConfig(int8_t gpio,
                                                   bool enabled,
                                                   bool activeLow,
+                                                  bool pullUp,
                                                   uint32_t debounceUs) {
     Stepper::Generic::EndstopConfig cfg;
     cfg.enabled = enabled && (gpio >= 0);
     cfg.pin.gpio = (gpio >= 0) ? static_cast<uint8_t>(gpio) : 0;
     cfg.pin.inverse = activeLow;
     cfg.pin.ioMode = Stepper::Generic::Pin::IoMode::Input;
-    cfg.pin.pullMode = activeLow ? Stepper::Generic::Pin::PullMode::PullUp
-                                 : Stepper::Generic::Pin::PullMode::PullDown;
+    cfg.pin.pullMode = pullUp ? Stepper::Generic::Pin::PullMode::PullUp
+                              : Stepper::Generic::Pin::PullMode::PullDown;
     cfg.debounceUs = debounceUs;
     cfg.limitProtection = true;
     return cfg;
@@ -66,6 +67,7 @@ Stepper::Generic::LinearAxisConfig buildLinearAxisConfig(int16_t id,
                                                          int8_t maxEndstopPin,
                                                          bool maxEndstopEnabled,
                                                          bool endstopActiveLow,
+                                                         bool endstopPullUp,
                                                          uint32_t endstopDebounceUs,
                                                          bool useSharedEnable) {
     Stepper::Generic::LinearAxisConfig cfg;
@@ -100,8 +102,8 @@ Stepper::Generic::LinearAxisConfig buildLinearAxisConfig(int16_t id,
                          Stepper::Generic::Pin::PullMode::Floating};
     }
 
-    cfg.endstopMin = makeEndstopConfig(minEndstopPin, minEndstopEnabled, endstopActiveLow, endstopDebounceUs);
-    cfg.endstopMax = makeEndstopConfig(maxEndstopPin, maxEndstopEnabled, endstopActiveLow, endstopDebounceUs);
+    cfg.endstopMin = makeEndstopConfig(minEndstopPin, minEndstopEnabled, endstopActiveLow, endstopPullUp, endstopDebounceUs);
+    cfg.endstopMax = makeEndstopConfig(maxEndstopPin, maxEndstopEnabled, endstopActiveLow, endstopPullUp, endstopDebounceUs);
     return cfg;
 }
 
@@ -147,6 +149,7 @@ bool AxisManager::begin(const SystemConfig& cfg) {
         cfg.pins.liftEndstopMax,
         true,
         cfg.pins.liftEndstopActiveLow,
+        cfg.pins.liftEndstopPullUp,
         cfg.pins.liftEndstopDebounceUs,
         sharedEnable);
 
@@ -164,6 +167,7 @@ bool AxisManager::begin(const SystemConfig& cfg) {
         cfg.pins.fenceEndstopMax,
         cfg.fence.hasMaxEndstop && cfg.pins.fenceEndstopMax >= 0,
         cfg.pins.fenceEndstopActiveLow,
+        cfg.pins.fenceEndstopPullUp,
         cfg.pins.fenceEndstopDebounceUs,
         sharedEnable);
 

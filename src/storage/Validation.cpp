@@ -231,10 +231,18 @@ ValidationResult validateConfig(const SystemConfig& cfg) {
     if (!isFinitePositive(cfg.ui.fineStepMm)) {
         res.addError("ui.fineStepMm must be > 0");
     }
+    if (!isFinitePositive(cfg.ui.ultrafineStepMm)) {
+        res.addError("ui.ultrafineStepMm must be > 0");
+    }
     if (isFinitePositive(cfg.ui.coarseStepMm) &&
         isFinitePositive(cfg.ui.fineStepMm) &&
         cfg.ui.fineStepMm > cfg.ui.coarseStepMm) {
         res.addError("ui.fineStepMm must be <= ui.coarseStepMm");
+    }
+    if (isFinitePositive(cfg.ui.fineStepMm) &&
+        isFinitePositive(cfg.ui.ultrafineStepMm) &&
+        cfg.ui.ultrafineStepMm > cfg.ui.fineStepMm) {
+        res.addError("ui.ultrafineStepMm must be <= ui.fineStepMm");
     }
 
     // Indicators
@@ -333,7 +341,9 @@ void sanitizeConfig(SystemConfig& cfg) {
     cfg.ui.menuExitHoldMs = std::clamp<uint32_t>(cfg.ui.menuExitHoldMs, 200, 5000);
     if (!isFinitePositive(cfg.ui.coarseStepMm)) cfg.ui.coarseStepMm = defaults.ui.coarseStepMm;
     if (!isFinitePositive(cfg.ui.fineStepMm)) cfg.ui.fineStepMm = defaults.ui.fineStepMm;
+    if (!isFinitePositive(cfg.ui.ultrafineStepMm)) cfg.ui.ultrafineStepMm = defaults.ui.ultrafineStepMm;
     if (cfg.ui.fineStepMm > cfg.ui.coarseStepMm) cfg.ui.fineStepMm = cfg.ui.coarseStepMm;
+    if (cfg.ui.ultrafineStepMm > cfg.ui.fineStepMm) cfg.ui.ultrafineStepMm = cfg.ui.fineStepMm;
 
     // Indicators
     if (cfg.indicators.brightnessPct > 100) cfg.indicators.brightnessPct = 100;

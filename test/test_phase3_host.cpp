@@ -341,7 +341,7 @@ void testMotionControllerLifecycle() {
     SafetyInputsSnapshot safety {};
     ctrl.update(safety);
 
-    // 1. Unhomed RelativeJog works via encoder, Absolute mode blocked
+    // 1. Unhomed RelativeJog works via encoder + accuracy cycles Coarse -> Fine -> Ultrafine -> Coarse
     ASSERT_EQ(ctrl.setControlMode(ControlMode::Absolute), BlockReason::AxisNotHomed);
     ASSERT_EQ(ctrl.handleEncoderDelta(2), BlockReason::None); // 2 * 1.0 mm = +2.0 mm
     ASSERT_EQ(backend.moves.size(), 1u);
@@ -350,6 +350,17 @@ void testMotionControllerLifecycle() {
     backend.finishMove(AxisId::Lift);
     ctrl.update(safety);
     ASSERT_EQ(ctrl.snapshot().state, SystemState::Idle);
+
+    ASSERT_EQ(ctrl.toggleJogAccuracy(), JogAccuracy::Fine);
+    ASSERT_NEAR(ctrl.snapshot().activeStepMm, 0.1f, 1e-4f);
+    ASSERT_EQ(ctrl.toggleJogAccuracy(), JogAccuracy::Ultrafine);
+    ASSERT_NEAR(ctrl.snapshot().activeStepMm, 0.01f, 1e-5f);
+    ASSERT_EQ(ctrl.handleEncoderDelta(1), BlockReason::None); // 1 * 0.01 mm = +0.01 mm
+    ASSERT_NEAR(backend.moves.back().valueMm, 0.01f, 1e-5f);
+    backend.finishMove(AxisId::Lift);
+    ctrl.update(safety);
+    ASSERT_EQ(ctrl.toggleJogAccuracy(), JogAccuracy::Coarse);
+    ASSERT_NEAR(ctrl.snapshot().activeStepMm, 1.0f, 1e-4f);
 
     // 2. Home both axes, set Lift Real Zero at 0.0 mm, test 2-step backlash move downward
     backend.lift.homed = true;

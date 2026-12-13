@@ -129,7 +129,9 @@ std::string WebApiRouter::buildStatusJson() const {
     out += "\"real_zero_set\":" + std::string(jsonBool(snap.liftRealZeroSet)) + ",";
     out += "\"homed\":" + std::string(jsonBool(snap.liftHomed)) + ",";
     out += "\"moving\":" + std::string(jsonBool(snap.liftMoving)) + ",";
-    out += "\"paused\":" + std::string(jsonBool(snap.liftPaused));
+    out += "\"paused\":" + std::string(jsonBool(snap.liftPaused)) + ",";
+    out += "\"endstop_min\":" + std::string(jsonBool(snap.liftEndstopMin)) + ",";
+    out += "\"endstop_max\":" + std::string(jsonBool(snap.liftEndstopMax));
     out += "},";
 
     out += "\"fence\":{";
@@ -138,7 +140,9 @@ std::string WebApiRouter::buildStatusJson() const {
     out += "\"ref_mode\":" + jsonStringLiteral(snap.fenceRefMode == FenceRefMode::SpindleCenter ? "CTR" : "OD") + ",";
     out += "\"homed\":" + std::string(jsonBool(snap.fenceHomed)) + ",";
     out += "\"moving\":" + std::string(jsonBool(snap.fenceMoving)) + ",";
-    out += "\"paused\":" + std::string(jsonBool(snap.fencePaused));
+    out += "\"paused\":" + std::string(jsonBool(snap.fencePaused)) + ",";
+    out += "\"endstop_min\":" + std::string(jsonBool(snap.fenceEndstopMin)) + ",";
+    out += "\"endstop_max\":" + std::string(jsonBool(snap.fenceEndstopMax));
     out += "},";
 
     if (snap.activeTool.has_value()) {

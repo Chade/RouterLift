@@ -19,6 +19,27 @@ std::string formatSignedMm(float val, int decimals = 1) {
     return std::string(buf);
 }
 
+constexpr uint32_t kWizardStepsPerRevChoices[] = {100U, 200U, 400U};
+constexpr uint8_t kWizardMicrostepChoices[] = {1U, 2U, 4U, 8U, 16U, 32U, 64U, 128U};
+
+template <typename T, size_t N>
+T stepChoice(T current, int32_t delta, const T (&choices)[N]) {
+    size_t bestIdx = 0;
+    uint32_t bestDiff = 0xFFFFFFFFU;
+    for (size_t i = 0; i < N; ++i) {
+        const uint32_t diff = (current >= choices[i])
+                                  ? static_cast<uint32_t>(current - choices[i])
+                                  : static_cast<uint32_t>(choices[i] - current);
+        if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = i;
+        }
+    }
+    const int32_t nextIdx = std::clamp<int32_t>(
+        static_cast<int32_t>(bestIdx) + delta, 0, static_cast<int32_t>(N) - 1);
+    return choices[nextIdx];
+}
+
 } // namespace
 
 UiEngine::UiEngine(IDisplayCanvas& canvas,
@@ -33,6 +54,24 @@ UiEngine::UiEngine(IDisplayCanvas& canvas,
       probe_(probe),
       storage_(storage),
       wifi_(wifi) {}
+
+void UiEngine::setConfigAppliedCallback(ConfigAppliedCallback cb) {
+    onConfigApplied_ = std::move(cb);
+}
+
+void UiEngine::startSetupWizard() {
+    wizardDraft_ = storage_.getConfig();
+    wizardStep_ = 0;
+    enterScreen(UiScreen::SetupWizard, 0);
+}
+
+bool UiEngine::startSetupWizardIfNeeded() {
+    if (!storage_.getConfig().setupWizardDone) {
+        startSetupWizard();
+        return true;
+    }
+    return false;
+}
 
 bool UiEngine::wantsMenuExitHoldBar() const {
     return screen_ == UiScreen::TopMenu;
@@ -96,6 +135,7 @@ UiScreen UiEngine::parentScreenFor(UiScreen s) const {
         case UiScreen::ZeroMenu:
         case UiScreen::ToolsMenu:
         case UiScreen::SettingsMenu:
+        case UiScreen::InputTestMenu:
             return UiScreen::TopMenu;
         case UiScreen::PresetDeleteMenu:
             return UiScreen::PresetsMenu;
@@ -150,8 +190,8 @@ void UiEngine::handleEvent(const InputEvent& ev, uint32_t nowMs) {
         return;
     }
 
-    // Highest-priority E-Stop modal handling
-    if (snap.state == SystemState::Estop) {
+    // Highest-priority E-Stop modal handling (InputTestMenu stays visible so user can inspect inputs)
+    if (snap.state == SystemState::Estop && screen_ != UiScreen::InputTestMenu) {
         if (ev.type == InputEventType::ButtonShortPress && ev.button == ButtonId::EncoderSw) {
             const BlockReason reason = controller_.acknowledgeEstopClear(false);
             if (reason != BlockReason::None) {
@@ -194,6 +234,12 @@ void UiEngine::handleEvent(const InputEvent& ev, uint32_t nowMs) {
         case UiScreen::SettingsMenu:
         case UiScreen::WifiMenu:
             handleListMenuEvent(ev, parentScreenFor(screen_), nowMs);
+            break;
+        case UiScreen::InputTestMenu:
+            handleInputTestEvent(ev, snap, nowMs);
+            break;
+        case UiScreen::SetupWizard:
+            handleSetupWizardEvent(ev, nowMs);
             break;
         case UiScreen::NumberEditor:
             handleNumberEditorEvent(ev, nowMs);
@@ -410,6 +456,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildActiveMenuItems(uint32_t no
         case UiScreen::ToolDeleteMenu:   return buildToolDeleteItems(nowMs);
         case UiScreen::SettingsMenu:     return buildSettingsMenuItems(nowMs);
         case UiScreen::WifiMenu:         return buildWifiMenuItems(nowMs);
+        case UiScreen::InputTestMenu:    return buildInputTestItems(nowMs);
         default:                         return {};
     }
 }
@@ -451,6 +498,10 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildTopMenuItems(uint32_t nowMs
     items.push_back({
         "Settings",
         [this]() { enterScreen(UiScreen::SettingsMenu, 0); }
+    });
+    items.push_back({
+        "Input Test",
+        [this]() { enterScreen(UiScreen::InputTestMenu, 0); }
     });
     return items;
 }
@@ -767,8 +818,13 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildSettingsMenuItems(uint32_t 
                     [](SystemConfig& c, float v) { c.ui.coarseStepMm = v; });
 
     addFloatSetting("Fine: " + formatFloat(cfg.ui.fineStepMm, 2) + "mm",
-                    "Fine Step", cfg.ui.fineStepMm, 0.05f, 0.05f, cfg.ui.coarseStepMm,
+                    "Fine Step", cfg.ui.fineStepMm, 0.05f,
+                    std::max(0.01f, cfg.ui.ultrafineStepMm), cfg.ui.coarseStepMm,
                     [](SystemConfig& c, float v) { c.ui.fineStepMm = v; });
+
+    addFloatSetting("Ultrafine: " + formatFloat(cfg.ui.ultrafineStepMm, 2) + "mm",
+                    "Ultrafine Step", cfg.ui.ultrafineStepMm, 0.01f, 0.01f, cfg.ui.fineStepMm,
+                    [](SystemConfig& c, float v) { c.ui.ultrafineStepMm = v; });
 
     addBoolSetting(std::string("Lift BL: ") + (cfg.lift.backlash.enabled ? "ON" : "OFF"),
                    "Lift BL toggled",
@@ -819,10 +875,19 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildSettingsMenuItems(uint32_t 
                 "settings?",
                 UiScreen::SettingsMenu,
                 [this, nowMs]() {
-                    storage_.resetConfigToDefaults();
-                    showToast("Defaults restored", nowMs);
+                    if (storage_.resetConfigToDefaults()) {
+                        startSetupWizard();
+                        showToast("Defaults restored", nowMs);
+                    } else {
+                        showToast("Reset failed", nowMs);
+                    }
                 });
         }
+    });
+
+    items.push_back({
+        "Setup Wizard",
+        [this]() { startSetupWizard(); }
     });
     return items;
 }
@@ -899,6 +964,67 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildWifiMenuItems(uint32_t nowM
     return items;
 }
 
+void UiEngine::handleInputTestEvent(const InputEvent& ev,
+                                    const SystemStatusSnapshot& snap,
+                                    uint32_t nowMs) {
+    if (ev.type == InputEventType::EncoderDelta) {
+        const auto items = buildInputTestItems(nowMs);
+        if (!items.empty()) {
+            const int32_t count = static_cast<int32_t>(items.size());
+            int32_t next = static_cast<int32_t>(selectedIndex_) + ev.value;
+            next = std::clamp<int32_t>(next, 0, count - 1);
+            selectedIndex_ = static_cast<size_t>(next);
+            adjustScroll(items.size(), visibleListRows());
+        }
+        return;
+    }
+
+    if (ev.type == InputEventType::ButtonShortPress) {
+        if (ev.button == ButtonId::MenuBack) {
+            enterScreen(UiScreen::TopMenu, 0);
+        } else if (ev.button == ButtonId::EncoderSw && snap.state == SystemState::Estop) {
+            const BlockReason reason = controller_.acknowledgeEstopClear(false);
+            if (reason != BlockReason::None) {
+                showToast(blockReasonToString(reason), nowMs);
+            } else {
+                showToast("E-Stop cleared", nowMs);
+            }
+        }
+    }
+}
+
+std::vector<UiEngine::MenuActionItem> UiEngine::buildInputTestItems(uint32_t) {
+    const SystemStatusSnapshot snap = controller_.snapshot();
+    const SystemConfig cfg = storage_.getConfig();
+    std::vector<MenuActionItem> items;
+
+    items.push_back({std::string("Lift Min:  ") + (snap.liftEndstopMin ? "TRIG" : "open"), {}});
+    items.push_back({std::string("Lift Max:  ") + (snap.liftEndstopMax ? "TRIG" : "open"), {}});
+    items.push_back({std::string("Fence Min: ") + (snap.fenceEndstopMin ? "TRIG" : "open"), {}});
+
+    if (!cfg.fence.hasMaxEndstop || cfg.pins.fenceEndstopMax < 0) {
+        items.push_back({"Fence Max: N/A", {}});
+    } else {
+        items.push_back({std::string("Fence Max: ") + (snap.fenceEndstopMax ? "TRIG" : "open"), {}});
+    }
+
+    items.push_back({
+        std::string("E-Stop:    ") + (snap.safety.estopActive ? "TRIG" : "open") +
+            (snap.state == SystemState::Estop ? "*" : ""),
+        {}
+    });
+    items.push_back({std::string("Spindle:   ") + (snap.safety.spindleRunning ? "RUN" : "stop"), {}});
+    items.push_back({std::string("Probe:     ") + (snap.safety.probeTriggered ? "TRIG" : "open"), {}});
+
+    if (cfg.pins.btnAxisSwap < 0) {
+        items.push_back({"Axis Btn:  N/A", {}});
+    } else {
+        items.push_back({std::string("Axis Btn:  ") + (snap.safety.btnAxisSwapPressed ? "HELD" : "open"), {}});
+    }
+    items.push_back({std::string("Enc Btn:   ") + (snap.safety.btnEncoderSwPressed ? "HELD" : "open"), {}});
+    return items;
+}
+
 void UiEngine::render(uint32_t nowMs) {
     const SystemStatusSnapshot snap = controller_.snapshot();
     const HomingStatus homing = homing_.status();
@@ -917,7 +1043,7 @@ void UiEngine::render(uint32_t nowMs) {
     canvas_.clear();
     canvas_.setDrawColor(1);
 
-    if (snap.state == SystemState::Estop) {
+    if (snap.state == SystemState::Estop && screen_ != UiScreen::InputTestMenu) {
         renderEstopOverlay(snap);
     } else if (homing_.isActive() || probe_.isActive()) {
         renderSequenceProgress(snap, homing, probe);
@@ -972,6 +1098,17 @@ void UiEngine::render(uint32_t nowMs) {
                 renderListMenu("WI-FI & WEB UI", items, "OK:Toggle  Back:Up");
                 break;
             }
+            case UiScreen::InputTestMenu: {
+                const auto items = buildInputTestItems(nowMs);
+                const bool estopLatched = (snap.state == SystemState::Estop);
+                renderListMenu(estopLatched ? "INPUT TEST [ESTOP]" : "INPUT TEST",
+                               items,
+                               estopLatched ? "OK:ClrEstop Back:Up" : "Turn:Scroll  Back:Up");
+                break;
+            }
+            case UiScreen::SetupWizard:
+                renderSetupWizard();
+                break;
             case UiScreen::NumberEditor:
                 renderNumberEditor();
                 break;
@@ -1019,9 +1156,10 @@ void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
     canvas_.drawText(static_cast<int16_t>(w > stateW ? w - stateW : 0), 0, FontSize::Small, stateStr);
     canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
 
-    // Primary DRO readout
+    // Primary DRO readout (show 2 decimals in Ultrafine mode so 0.01 mm steps are visible)
+    const int droDecimals = (snap.jogAccuracy == JogAccuracy::Ultrafine) ? 2 : 1;
     const int16_t droY = static_cast<int16_t>(smallH + 5);
-    const std::string droText = formatSignedMm(pos, 1);
+    const std::string droText = formatSignedMm(pos, droDecimals);
     canvas_.drawText(0, droY, FontSize::Large, droText.c_str());
 
     const uint16_t refW = canvas_.textWidth(FontSize::Small, refTag);
@@ -1037,7 +1175,7 @@ void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
                                      jogAccuracyToString(snap.jogAccuracy) + ")";
         canvas_.drawText(0, line2Y, FontSize::Small, stepLine.c_str());
     } else {
-        const std::string tgtLine = "Tgt: " + formatSignedMm(snap.absTargetDisplayMm, 1);
+        const std::string tgtLine = "Tgt: " + formatSignedMm(snap.absTargetDisplayMm, droDecimals);
         canvas_.drawText(0, line2Y, FontSize::Small, tgtLine.c_str());
     }
 
@@ -1193,6 +1331,162 @@ void UiEngine::renderRecalibratePrompt() {
         {"Auto-Probe Bit", {}}
     };
     renderListMenu("RECALIBRATE Z?", items, "Tool/Change used");
+}
+
+void UiEngine::handleSetupWizardEvent(const InputEvent& ev, uint32_t nowMs) {
+    if (ev.type == InputEventType::EncoderDelta) {
+        if (ev.value == 0) {
+            return;
+        }
+        switch (wizardStep_) {
+            case 1:
+                wizardDraft_.lift.stepsPerRev =
+                    stepChoice(wizardDraft_.lift.stepsPerRev, ev.value, kWizardStepsPerRevChoices);
+                break;
+            case 2:
+                wizardDraft_.lift.microsteps =
+                    stepChoice(wizardDraft_.lift.microsteps, ev.value, kWizardMicrostepChoices);
+                break;
+            case 3:
+                wizardDraft_.lift.gearRatio = std::clamp(
+                    wizardDraft_.lift.gearRatio + static_cast<float>(ev.value) * 0.05f,
+                    0.10f, 20.00f);
+                break;
+            case 4:
+                wizardDraft_.lift.mmPerRev = std::clamp(
+                    wizardDraft_.lift.mmPerRev + static_cast<float>(ev.value) * 0.25f,
+                    0.25f, 100.00f);
+                break;
+            case 5:
+                wizardDraft_.fence.stepsPerRev =
+                    stepChoice(wizardDraft_.fence.stepsPerRev, ev.value, kWizardStepsPerRevChoices);
+                break;
+            case 6:
+                wizardDraft_.fence.microsteps =
+                    stepChoice(wizardDraft_.fence.microsteps, ev.value, kWizardMicrostepChoices);
+                break;
+            case 7:
+                wizardDraft_.fence.gearRatio = std::clamp(
+                    wizardDraft_.fence.gearRatio + static_cast<float>(ev.value) * 0.05f,
+                    0.10f, 20.00f);
+                break;
+            case 8:
+                wizardDraft_.fence.mmPerRev = std::clamp(
+                    wizardDraft_.fence.mmPerRev + static_cast<float>(ev.value) * 0.25f,
+                    0.25f, 100.00f);
+                break;
+            default:
+                break;
+        }
+        return;
+    }
+
+    if (ev.type != InputEventType::ButtonShortPress) {
+        return;
+    }
+
+    if (ev.button == ButtonId::MenuBack) {
+        if (wizardStep_ == 0) {
+            wizardDraft_.setupWizardDone = true;
+            storage_.updateConfig(wizardDraft_, true);
+            enterScreen(UiScreen::MainOperating, 0);
+            showToast("Using defaults", nowMs);
+        } else {
+            --wizardStep_;
+        }
+        return;
+    }
+
+    if (ev.button == ButtonId::EncoderSw) {
+        if (wizardStep_ < 9) {
+            ++wizardStep_;
+            return;
+        }
+        wizardDraft_.setupWizardDone = true;
+        const ValidationResult vr = storage_.updateConfig(wizardDraft_, true);
+        if (!vr.ok) {
+            showToast(vr.errors.empty() ? "Invalid config" : vr.errors.front(), nowMs);
+            return;
+        }
+        if (onConfigApplied_) {
+            onConfigApplied_(wizardDraft_);
+        }
+        enterScreen(UiScreen::MainOperating, 0);
+        showToast("Setup saved!", nowMs);
+    }
+}
+
+void UiEngine::renderSetupWizard() {
+    const uint16_t w = canvas_.width();
+    const uint16_t h = canvas_.height();
+    const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
+    const uint16_t medH = canvas_.lineHeight(FontSize::Medium);
+    const int16_t footerY = static_cast<int16_t>(h > smallH ? h - smallH : 54);
+
+    if (wizardStep_ == 0) {
+        canvas_.drawText(0, 0, FontSize::Small, "SETUP WIZARD");
+        canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
+        canvas_.drawText(0, static_cast<int16_t>(smallH + 6), FontSize::Small, "Configure Lift & Fence");
+        canvas_.drawText(0, static_cast<int16_t>(smallH * 2 + 10), FontSize::Small, "steps, gear & mm/rev");
+        canvas_.drawText(0, footerY, FontSize::Small, "OK:Start  Back:Skip");
+        return;
+    }
+
+    if (wizardStep_ >= 1 && wizardStep_ <= 8) {
+        const bool isLift = (wizardStep_ <= 4);
+        const uint8_t fieldIdx = static_cast<uint8_t>((wizardStep_ - 1) % 4);
+        char header[32];
+        std::snprintf(header, sizeof(header), "SETUP %u/8: %s",
+                      static_cast<unsigned>(wizardStep_), isLift ? "Lift" : "Fence");
+        canvas_.drawText(0, 0, FontSize::Small, header);
+        canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
+
+        const char* paramLabel = "";
+        std::string valStr;
+        if (fieldIdx == 0) {
+            paramLabel = "Steps / Rev (motor)";
+            valStr = std::to_string(isLift ? wizardDraft_.lift.stepsPerRev
+                                           : wizardDraft_.fence.stepsPerRev);
+        } else if (fieldIdx == 1) {
+            paramLabel = "Driver Microsteps";
+            valStr = std::to_string(isLift ? wizardDraft_.lift.microsteps
+                                           : wizardDraft_.fence.microsteps);
+        } else if (fieldIdx == 2) {
+            paramLabel = "Gear Ratio";
+            valStr = formatFloat(isLift ? wizardDraft_.lift.gearRatio
+                                        : wizardDraft_.fence.gearRatio, 2);
+        } else {
+            paramLabel = "mm / Revolution";
+            valStr = formatFloat(isLift ? wizardDraft_.lift.mmPerRev
+                                        : wizardDraft_.fence.mmPerRev, 2) + " mm";
+        }
+
+        canvas_.drawText(0, static_cast<int16_t>(smallH + 4), FontSize::Small, paramLabel);
+        canvas_.drawText(4, static_cast<int16_t>(smallH * 2 + 8), FontSize::Large, valStr.c_str());
+        canvas_.drawText(0, footerY, FontSize::Small, "OK:Next   Back:Prev");
+        return;
+    }
+
+    // Step 9: Summary & Confirm
+    canvas_.drawText(0, 0, FontSize::Small, "SETUP: CONFIRM");
+    canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
+
+    char liftLine[32];
+    char fenceLine[32];
+    std::snprintf(liftLine, sizeof(liftLine), "Z:%u/%u g%.1f %.2f",
+                  static_cast<unsigned>(wizardDraft_.lift.stepsPerRev),
+                  static_cast<unsigned>(wizardDraft_.lift.microsteps),
+                  static_cast<double>(wizardDraft_.lift.gearRatio),
+                  static_cast<double>(wizardDraft_.lift.mmPerRev));
+    std::snprintf(fenceLine, sizeof(fenceLine), "X:%u/%u g%.1f %.2f",
+                  static_cast<unsigned>(wizardDraft_.fence.stepsPerRev),
+                  static_cast<unsigned>(wizardDraft_.fence.microsteps),
+                  static_cast<double>(wizardDraft_.fence.gearRatio),
+                  static_cast<double>(wizardDraft_.fence.mmPerRev));
+
+    canvas_.drawText(0, static_cast<int16_t>(medH), FontSize::Small, liftLine);
+    canvas_.drawText(0, static_cast<int16_t>(medH + smallH + 4), FontSize::Small, fenceLine);
+    canvas_.drawText(0, footerY, FontSize::Small, "OK:Save   Back:Prev");
 }
 
 void UiEngine::renderHoldExitBar() {

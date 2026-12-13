@@ -40,6 +40,8 @@ struct SafetyInputsSnapshot {
     bool estopActive = false;
     bool probeTriggered = false;
     bool spindleRunning = false;
+    bool btnAxisSwapPressed = false;
+    bool btnEncoderSwPressed = false;
 };
 
 /// Settling-based digital input debouncer.

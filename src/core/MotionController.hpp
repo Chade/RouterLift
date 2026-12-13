@@ -34,7 +34,8 @@ enum class ControlMode : uint8_t {
 /// Active step-size preset for encoder adjustments.
 enum class JogAccuracy : uint8_t {
     Coarse = 0,
-    Fine = 1
+    Fine = 1,
+    Ultrafine = 2
 };
 
 inline const char* systemStateToString(SystemState state) {
@@ -55,7 +56,12 @@ inline const char* controlModeToString(ControlMode mode) {
 }
 
 inline const char* jogAccuracyToString(JogAccuracy acc) {
-    return (acc == JogAccuracy::Fine) ? "FINE" : "COARSE";
+    switch (acc) {
+        case JogAccuracy::Coarse:    return "COARSE";
+        case JogAccuracy::Fine:      return "FINE";
+        case JogAccuracy::Ultrafine: return "ULTRA";
+    }
+    return "COARSE";
 }
 
 /// Immutable status snapshot published by MotionController for UI and Web UI consumers.
@@ -73,6 +79,8 @@ struct SystemStatusSnapshot {
     bool liftHomed = false;
     bool liftMoving = false;
     bool liftPaused = false;
+    bool liftEndstopMin = false;
+    bool liftEndstopMax = false;
 
     float fenceMachMm = 0.0f;
     float fenceDisplayMm = 0.0f;
@@ -80,6 +88,8 @@ struct SystemStatusSnapshot {
     bool fenceHomed = false;
     bool fenceMoving = false;
     bool fencePaused = false;
+    bool fenceEndstopMin = false;
+    bool fenceEndstopMax = false;
 
     float absTargetDisplayMm = 0.0f;
     std::optional<ToolEntry> activeTool;

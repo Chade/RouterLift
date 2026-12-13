@@ -7,6 +7,19 @@
 
 namespace RouterLift {
 
+namespace {
+
+float stepSizeForAccuracy(JogAccuracy acc, const UiConfig& ui) {
+    switch (acc) {
+        case JogAccuracy::Coarse:    return ui.coarseStepMm;
+        case JogAccuracy::Fine:      return ui.fineStepMm;
+        case JogAccuracy::Ultrafine: return ui.ultrafineStepMm;
+    }
+    return ui.coarseStepMm;
+}
+
+} // namespace
+
 MotionController::MotionController(IMotionBackend& backend, StorageManager& storage)
     : backend_(backend), storage_(storage) {
     coords_.resetRuntimeState();
@@ -173,7 +186,11 @@ void MotionController::setJogAccuracy(JogAccuracy accuracy) {
 
 JogAccuracy MotionController::toggleJogAccuracy() {
     std::lock_guard<std::mutex> lock(mutex_);
-    jogAccuracy_ = (jogAccuracy_ == JogAccuracy::Coarse) ? JogAccuracy::Fine : JogAccuracy::Coarse;
+    switch (jogAccuracy_) {
+        case JogAccuracy::Coarse:    jogAccuracy_ = JogAccuracy::Fine; break;
+        case JogAccuracy::Fine:      jogAccuracy_ = JogAccuracy::Ultrafine; break;
+        case JogAccuracy::Ultrafine: jogAccuracy_ = JogAccuracy::Coarse; break;
+    }
     return jogAccuracy_;
 }
 
@@ -184,9 +201,7 @@ BlockReason MotionController::handleEncoderDelta(int32_t clicks) {
 
     const SystemConfig cfg = storage_.getConfig();
     std::lock_guard<std::mutex> lock(mutex_);
-    const float stepMm = (jogAccuracy_ == JogAccuracy::Coarse)
-                             ? cfg.ui.coarseStepMm
-                             : cfg.ui.fineStepMm;
+    const float stepMm = stepSizeForAccuracy(jogAccuracy_, cfg.ui);
     const float deltaMm = static_cast<float>(clicks) * stepMm;
 
     if (controlMode_ == ControlMode::Relative) {
@@ -529,9 +544,7 @@ SystemStatusSnapshot MotionController::snapshot() const {
     snap.activeAxis = activeAxis_;
     snap.controlMode = controlMode_;
     snap.jogAccuracy = jogAccuracy_;
-    snap.activeStepMm = (jogAccuracy_ == JogAccuracy::Coarse)
-                            ? cfg.ui.coarseStepMm
-                            : cfg.ui.fineStepMm;
+    snap.activeStepMm = stepSizeForAccuracy(jogAccuracy_, cfg.ui);
 
     snap.liftMachMm = backend_.getPositionMm(AxisId::Lift);
     snap.liftDisplayMm = coords_.liftMachToDisplay(snap.liftMachMm);
@@ -540,6 +553,8 @@ SystemStatusSnapshot MotionController::snapshot() const {
     snap.liftHomed = backend_.isHomed(AxisId::Lift);
     snap.liftMoving = backend_.isMoving(AxisId::Lift);
     snap.liftPaused = backend_.isPaused(AxisId::Lift);
+    snap.liftEndstopMin = backend_.isEndstopTriggered(AxisId::Lift, false);
+    snap.liftEndstopMax = backend_.isEndstopTriggered(AxisId::Lift, true);
 
     snap.fenceMachMm = backend_.getPositionMm(AxisId::Fence);
     snap.fenceDisplayMm = coords_.fenceMachToDisplay(snap.fenceMachMm, cfg.fence);
@@ -547,6 +562,8 @@ SystemStatusSnapshot MotionController::snapshot() const {
     snap.fenceHomed = backend_.isHomed(AxisId::Fence);
     snap.fenceMoving = backend_.isMoving(AxisId::Fence);
     snap.fencePaused = backend_.isPaused(AxisId::Fence);
+    snap.fenceEndstopMin = backend_.isEndstopTriggered(AxisId::Fence, false);
+    snap.fenceEndstopMax = backend_.isEndstopTriggered(AxisId::Fence, true);
 
     snap.absTargetDisplayMm = absTargetDisplayMm_;
     snap.activeTool = coords_.activeTool();

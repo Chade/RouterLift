@@ -28,6 +28,8 @@ enum class UiScreen : uint8_t {
     ToolDeleteMenu,
     SettingsMenu,
     WifiMenu,
+    InputTestMenu,
+    SetupWizard,
     NumberEditor,
     ConfirmDialog,
     RecalibratePrompt
@@ -45,12 +47,23 @@ struct UiLedDirective {
 /// Resolution-independent OLED UI state machine, menu tree, dialogs, and LED pattern policy.
 class UiEngine {
 public:
+    using ConfigAppliedCallback = std::function<void(const SystemConfig&)>;
+
     UiEngine(IDisplayCanvas& canvas,
              MotionController& controller,
              HomingOrchestrator& homing,
              ProbeOrchestrator& probe,
              StorageManager& storage,
              IWifiControl* wifi = nullptr);
+
+    /// Registers a callback invoked when the Setup Wizard saves a new configuration.
+    void setConfigAppliedCallback(ConfigAppliedCallback cb);
+
+    /// Launches the first-boot / config-reset axis kinematics setup wizard.
+    void startSetupWizard();
+
+    /// Launches the Setup Wizard only if setupWizardDone is false; returns true if started.
+    bool startSetupWizardIfNeeded();
 
     /// Processes a single logical input event from InputManager.
     void handleEvent(const InputEvent& ev, uint32_t nowMs);
@@ -95,6 +108,8 @@ private:
     void handleNumberEditorEvent(const InputEvent& ev, uint32_t nowMs);
     void handleConfirmDialogEvent(const InputEvent& ev);
     void handleRecalibratePromptEvent(const InputEvent& ev, uint32_t nowMs);
+    void handleInputTestEvent(const InputEvent& ev, const SystemStatusSnapshot& snap, uint32_t nowMs);
+    void handleSetupWizardEvent(const InputEvent& ev, uint32_t nowMs);
 
     std::vector<MenuActionItem> buildActiveMenuItems(uint32_t nowMs);
     std::vector<MenuActionItem> buildTopMenuItems(uint32_t nowMs);
@@ -106,6 +121,7 @@ private:
     std::vector<MenuActionItem> buildToolDeleteItems(uint32_t nowMs);
     std::vector<MenuActionItem> buildSettingsMenuItems(uint32_t nowMs);
     std::vector<MenuActionItem> buildWifiMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildInputTestItems(uint32_t nowMs);
     UiScreen parentScreenFor(UiScreen s) const;
 
     void adjustScroll(size_t itemCount, size_t visibleRows);
@@ -122,6 +138,7 @@ private:
     void renderNumberEditor();
     void renderConfirmDialog();
     void renderRecalibratePrompt();
+    void renderSetupWizard();
     void renderHoldExitBar();
     void renderToast(uint32_t nowMs);
 
@@ -163,6 +180,11 @@ private:
     UiScreen confirmReturnScreen_ = UiScreen::MainOperating;
     std::function<void()> confirmOnYes_;
     std::function<void()> confirmOnCancel_;
+
+    // SetupWizard state
+    ConfigAppliedCallback onConfigApplied_;
+    SystemConfig wizardDraft_ = SystemConfig::makeDefaults();
+    uint8_t wizardStep_ = 0;
 };
 
 } // namespace RouterLift
