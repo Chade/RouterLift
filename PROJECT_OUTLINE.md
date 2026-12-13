@@ -66,12 +66,12 @@ The project builds on an existing project skeleton (`RouterLift.ino`, `sketch.ya
   - `LED_MENU_BACK` (integrated in Menu / Back / Abort pushbutton):
     - **Off** on the main operating screen.
     - **Solid On** while navigating inside OLED menus.
-    - **Pulsing / Blinking** during the hold-to-exit countdown or when an active/paused move can be aborted with the button.
-  - `LED_AXIS_SWAP` (optional dedicated Axis Switch illuminated pushbutton, or paired Lift/Fence illuminated buttons if two separate buttons are used):
-    - Reflects the currently active axis (e.g., **Off** = Lift active, **Solid On** = Fence active).
-- **Status & Safety Indicator LEDs (Optional / Configurable):**
-  - `LED_SPINDLE_WARN`: **Solid On** while the spindle-running sensor is active; **Fast Blink** when an operation is blocked by the spindle interlock.
-  - `LED_STATUS_FAULT`: System state indicator (**Solid** = Ready/Homed, **Slow Blink** = Moving/Paused/Homing/Probing, **Fast Blink** = E-Stop/Error).
+    - **Pulse** during the hold-to-exit countdown from the top menu.
+  - `LED_AXIS_SWAP` (optional dedicated Axis Switch illuminated pushbutton):
+    - Reflects the currently active axis (**Off** = Lift active, **Solid On** = Fence active).
+- **Dual-LED E-Stop & Status Indicators (Optional / Configurable):**
+  - `LED_STATUS` (**E-Stop Green LED**): **Pulse** = Idle, not homed yet; **Fast Blink** = Moving / Homing / Probing; **Solid On** = Idle (both homed) or Paused; **Off** = Not ready to move (E-Stop latched, Error, or Spindle interlock).
+  - `LED_STATUS_FAULT` (**E-Stop Red LED**): **Pulse** = E-Stop latched / Error; **Fast Blink** = Spindle interlock active or blocked; **Solid On** = Paused; **Off** = Ready / moving normally.
   - `LED_ONBOARD_RGB` (optional): Onboard addressable WS2812 RGB LED (`GPIO48` on DevKitC-1 v1.0 / `GPIO38` on v1.1) usable as a compact multi-color status indicator.
 - **LED Patterns & Electrical Drive Notes:**
   - Non-blocking pattern engine supporting `Off`, `On`, `SlowBlink`, `FastBlink`, and optional LEDC PWM brightness/pulse with configurable `active_high`/`active_low` polarity.
@@ -96,8 +96,8 @@ All pins below are runtime-configurable via `/config.json` (`"pins"` section); `
 | **Menu Button LED** | `LED_MENU_BACK` | Output | Configurable polarity / PWM | `GPIO41` |
 | **Axis Switch (Optional)** | `BTN_AXIS_SWAP` | Input | Active-low, debounced (`-1` to disable) | `GPIO14` |
 | **Axis Button LED (Opt.)** | `LED_AXIS_SWAP` | Output | Configurable polarity / PWM | `GPIO42` |
-| **Status / Fault LED (Opt.)** | `LED_STATUS_FAULT` | Output | Configurable polarity / PWM | `GPIO47` |
-| **Spindle Warn LED (Opt.)** | `LED_SPINDLE_WARN` | Output | Configurable polarity / PWM | `GPIO38` |
+| **E-Stop Green LED (Opt.)** | `LED_STATUS` | Output | Configurable polarity / PWM | `GPIO38` |
+| **E-Stop Red LED (Opt.)** | `LED_STATUS_FAULT` | Output | Configurable polarity / PWM | `GPIO47` |
 | **Onboard RGB LED (Opt.)** | `LED_ONBOARD_RGB` | Output | WS2812 (`GPIO48` on N16R8 DevKitC-1) | `GPIO48` |
 | **Emergency Stop** | `ESTOP_IN` | Input | NC to GND (`pull_up=true`, `active_low=false`), ISR → `StopEventLoop` | `GPIO21` |
 | **Tool-Length Probe** | `PROBE_IN` | Input | `ESP32::Endstop`, NC to GND (`pull_up=true`, `active_low=false`) | `GPIO39` |
@@ -143,7 +143,7 @@ Complete reference of all **45 physical ESP32-S3 GPIOs** (`GPIO0`–`GPIO21` and
 | `GPIO35` | **Reserved (N16R8 OPI)** | Octal SPI PSRAM (`N8R8`, `N16R8`) — unavailable on N16R8 | `Unavailable (OPI PSRAM)` |
 | `GPIO36` | **Reserved (N16R8 OPI)** | Octal SPI PSRAM (`N8R8`, `N16R8`) — unavailable on N16R8 | `Unavailable (OPI PSRAM)` |
 | `GPIO37` | **Reserved (N16R8 OPI)** | Octal SPI PSRAM (`N8R8`, `N16R8`) — unavailable on N16R8 | `Unavailable (OPI PSRAM)` |
-| `GPIO38` | **Safe GP** | Digital I/O; onboard WS2812 RGB on DevKitC-1 v1.1 | `LED_SPINDLE_WARN` |
+| `GPIO38` | **Safe GP** | Digital I/O; onboard WS2812 RGB on DevKitC-1 v1.1 | `LED_STATUS` (eStop Green) |
 | `GPIO39` | **Safe GP** | Default `MTCK` (JTAG); free for general I/O when using native USB-JTAG | `PROBE_IN` |
 | `GPIO40` | **Safe GP** | Default `MTDO` (JTAG); free for general I/O when using native USB-JTAG | `SPINDLE_RUN_IN` |
 | `GPIO41` | **Safe GP** | Default `MTDI` (JTAG); free for general I/O when using native USB-JTAG | `LED_MENU_BACK` |
@@ -152,7 +152,7 @@ Complete reference of all **45 physical ESP32-S3 GPIOs** (`GPIO0`–`GPIO21` and
 | `GPIO44` | **Reserved (UART0)** | `U0RXD` connected to USB-UART bridge on DevKitC-1 | `Reserved (Serial)` |
 | `GPIO45` | **Caution (Strapping)** | `VDD_SPI` voltage strapping — **must stay LOW at boot** for 3.3 V flash; avoid | `Avoid` |
 | `GPIO46` | **Caution (Strapping)** | Boot mode / ROM log strapping — **must stay LOW at boot**; avoid | `Avoid` |
-| `GPIO47` | **Safe GP** | General-purpose digital I/O | `LED_STATUS_FAULT` |
+| `GPIO47` | **Safe GP** | General-purpose digital I/O | `LED_STATUS_FAULT` (eStop Red) |
 | `GPIO48` | **Safe GP** | Digital I/O; **onboard WS2812 RGB LED** on DevKitC-1 v1.0 | `LED_ONBOARD_RGB` |
 
 **Pin Budget Summary:**
@@ -475,8 +475,8 @@ Main Screen (Live Control)
     "spindle_run": 40,
     "led_menu_back": 41,
     "led_axis_swap": 42,
+    "led_status": 38,
     "led_status_fault": 47,
-    "led_spindle_warn": 38,
     "led_onboard_rgb": 48,
     "lift_endstop_active_low": false,
     "lift_endstop_pull_up": true,

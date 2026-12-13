@@ -225,8 +225,8 @@ struct PinMapConfig {
     // Indicator LEDs (all optional, -1 to disable)
     int8_t ledMenuBack = 41;
     int8_t ledAxisSwap = 42;
-    int8_t ledStatusFault = 47;
-    int8_t ledSpindleWarn = 38;
+    int8_t ledStatus = 38;       // E-Stop Green status LED
+    int8_t ledStatusFault = 47;  // E-Stop Red fault LED
     int8_t ledOnboardRgb = 48;
 
     // Stepper driver pin polarity & endstop debounce

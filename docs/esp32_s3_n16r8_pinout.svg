@@ -333,8 +333,8 @@
 <rect x="1106" y="481" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
 <rect x="1110" y="485" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
 <text x="1144" y="499" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO38</text>
-<text x="1188" y="499" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_SPINDLE_WARN</text>
-<text x="1546" y="499" text-anchor="end" fill="#cbd5e1" font-size="11">Spindle warn (v1.1 RGB)</text>
+<text x="1188" y="499" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_STATUS</text>
+<text x="1546" y="499" text-anchor="end" fill="#cbd5e1" font-size="11">eStop Green (v1.1 RGB)</text>
 <line x1="995" y1="530" x2="1106" y2="530" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
 <circle cx="988" cy="530" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="974" y="534" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">37</text>
@@ -397,7 +397,7 @@
 <rect x="1110" y="730" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
 <text x="1144" y="744" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO47</text>
 <text x="1188" y="744" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_STATUS_FAULT</text>
-<text x="1546" y="744" text-anchor="end" fill="#cbd5e1" font-size="11">System status/fault LED</text>
+<text x="1546" y="744" text-anchor="end" fill="#cbd5e1" font-size="11">eStop Red fault LED</text>
 <line x1="995" y1="775" x2="1106" y2="775" stroke="#fb7185" stroke-width="2"/>
 <circle cx="988" cy="775" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="974" y="779" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">21</text>

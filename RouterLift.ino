@@ -90,8 +90,8 @@ void printPinMap() {
                   p.oledSda, p.oledScl, p.encoderA, p.encoderB, p.encoderSw, p.btnMenuBack, p.btnAxisSwap);
     Serial.printf("Safety: estop=%d probe=%d spindle=%d\n",
                   p.estop, p.probe, p.spindleRun);
-    Serial.printf("LEDs  : menu=%d swap=%d status=%d spindle=%d rgb=%d\n",
-                  p.ledMenuBack, p.ledAxisSwap, p.ledStatusFault, p.ledSpindleWarn, p.ledOnboardRgb);
+    Serial.printf("LEDs  : menu=%d swap=%d status(G)=%d fault(R)=%d rgb=%d\n",
+                  p.ledMenuBack, p.ledAxisSwap, p.ledStatus, p.ledStatusFault, p.ledOnboardRgb);
 }
 
 void printHwStatus() {
@@ -198,8 +198,8 @@ void applyLedDirectives(uint32_t nowMs) {
     const auto dir = gUi.computeLedDirective(nowMs);
     gIndicators.setPattern(RouterLift::LedId::MenuBack, dir.menuBack);
     gIndicators.setPattern(RouterLift::LedId::AxisSwap, dir.axisSwap);
+    gIndicators.setPattern(RouterLift::LedId::Status, dir.status);
     gIndicators.setPattern(RouterLift::LedId::StatusFault, dir.statusFault);
-    gIndicators.setPattern(RouterLift::LedId::SpindleWarn, dir.spindleWarn);
     gIndicators.setRgbColor(dir.onboardRgb);
     gIndicators.update(nowMs);
 }
@@ -268,7 +268,7 @@ void handleSerialCommand(const std::string& cmd) {
     } else if (cmd == "led-test") {
         gIndicators.setPattern(RouterLift::LedId::MenuBack, RouterLift::LedPattern::Pulse);
         gIndicators.setPattern(RouterLift::LedId::AxisSwap, RouterLift::LedPattern::SlowBlink);
-        gIndicators.setPattern(RouterLift::LedId::SpindleWarn, RouterLift::LedPattern::FastBlink);
+        gIndicators.setPattern(RouterLift::LedId::Status, RouterLift::LedPattern::FastBlink);
         gIndicators.setPattern(RouterLift::LedId::StatusFault, RouterLift::LedPattern::SolidOn);
         gIndicators.update(millis());
         Serial.println("LED test patterns applied.");

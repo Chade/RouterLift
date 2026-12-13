@@ -1564,53 +1564,69 @@ void UiEngine::renderToast(uint32_t nowMs) {
 UiLedDirective UiEngine::computeLedDirective(uint32_t nowMs) const {
     const SystemStatusSnapshot snap = controller_.snapshot();
     const bool activeSeq = homing_.isActive() || probe_.isActive();
-    const bool movingOrPaused = (snap.state == SystemState::Moving ||
-                                 snap.state == SystemState::Paused ||
-                                 snap.state == SystemState::Homing ||
-                                 snap.state == SystemState::Probing);
+    const bool estopOrError = (snap.state == SystemState::Estop ||
+                               snap.state == SystemState::Error);
+    const bool paused = (snap.state == SystemState::Paused);
+    const bool moving = activeSeq ||
+                        snap.state == SystemState::Moving ||
+                        snap.state == SystemState::Homing ||
+                        snap.state == SystemState::Probing;
+    const bool recentSpindleBlock = hasSpindleBlock_ &&
+                                    ((nowMs - lastSpindleBlockMs_) < 2000U);
+    const bool spindleInterlock = recentSpindleBlock || snap.safety.spindleRunning;
 
     UiLedDirective dir;
 
-    // Menu/Back/Abort button LED
+    // Menu/Back button LED (LED_MENU_BACK)
     if (screen_ == UiScreen::TopMenu && holdActive_) {
         dir.menuBack = LedPattern::Pulse;
-    } else if (activeSeq || movingOrPaused) {
-        dir.menuBack = LedPattern::FastBlink;
     } else if (screen_ != UiScreen::MainOperating) {
         dir.menuBack = LedPattern::SolidOn;
     } else {
         dir.menuBack = LedPattern::Off;
     }
 
-    // Axis swap button LED
+    // Axis switch button LED (LED_AXIS_SWAP)
     dir.axisSwap = (snap.activeAxis == AxisId::Fence) ? LedPattern::SolidOn : LedPattern::Off;
 
-    // Spindle warning LED
-    const bool recentSpindleBlock = hasSpindleBlock_ &&
-                                    ((nowMs - lastSpindleBlockMs_) < 2000U);
-    if (recentSpindleBlock) {
-        dir.spindleWarn = LedPattern::FastBlink;
-    } else if (snap.safety.spindleRunning) {
-        dir.spindleWarn = LedPattern::SolidOn;
+    // eStop Green LED (LED_STATUS)
+    if (estopOrError) {
+        dir.status = LedPattern::Off;
+    } else if (paused) {
+        dir.status = LedPattern::SolidOn;
+    } else if (moving) {
+        dir.status = LedPattern::FastBlink;
+    } else if (spindleInterlock) {
+        dir.status = LedPattern::Off;
+    } else if (snap.liftHomed && snap.fenceHomed) {
+        dir.status = LedPattern::SolidOn;
     } else {
-        dir.spindleWarn = LedPattern::Off;
+        dir.status = LedPattern::Pulse;
     }
 
-    // System status / fault LED & onboard RGB
-    if (snap.state == SystemState::Estop) {
+    // eStop Red LED (LED_STATUS_FAULT)
+    if (estopOrError) {
+        dir.statusFault = LedPattern::Pulse;
+    } else if (spindleInterlock) {
         dir.statusFault = LedPattern::FastBlink;
+    } else if (paused) {
+        dir.statusFault = LedPattern::SolidOn;
+    } else {
+        dir.statusFault = LedPattern::Off;
+    }
+
+    // Onboard RGB mirror
+    if (estopOrError) {
         dir.onboardRgb = {255, 0, 0};
-    } else if (snap.state == SystemState::Paused) {
-        dir.statusFault = LedPattern::SlowBlink;
+    } else if (spindleInterlock) {
+        dir.onboardRgb = {255, 40, 0};
+    } else if (paused) {
         dir.onboardRgb = {220, 140, 0};
-    } else if (activeSeq || movingOrPaused) {
-        dir.statusFault = LedPattern::SlowBlink;
+    } else if (moving) {
         dir.onboardRgb = {0, 80, 255};
     } else if (snap.liftHomed && snap.fenceHomed) {
-        dir.statusFault = LedPattern::SolidOn;
         dir.onboardRgb = {0, 180, 0};
     } else {
-        dir.statusFault = LedPattern::Pulse;
         dir.onboardRgb = {180, 100, 0};
     }
 

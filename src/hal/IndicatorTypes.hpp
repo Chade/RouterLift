@@ -11,8 +11,8 @@ namespace RouterLift {
 enum class LedId : uint8_t {
     MenuBack = 0,
     AxisSwap = 1,
-    StatusFault = 2,
-    SpindleWarn = 3,
+    Status = 2,
+    StatusFault = 3,
     Count = 4
 };
 

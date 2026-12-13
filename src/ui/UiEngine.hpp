@@ -39,8 +39,8 @@ enum class UiScreen : uint8_t {
 struct UiLedDirective {
     LedPattern menuBack = LedPattern::Off;
     LedPattern axisSwap = LedPattern::Off;
-    LedPattern statusFault = LedPattern::Pulse;
-    LedPattern spindleWarn = LedPattern::Off;
+    LedPattern status = LedPattern::Pulse;
+    LedPattern statusFault = LedPattern::Off;
     RgbColor onboardRgb {180, 100, 0};
 };
 

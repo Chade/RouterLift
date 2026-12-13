@@ -24,8 +24,8 @@ bool IndicatorManager::begin(const SystemConfig& cfg) {
     const int8_t pins[static_cast<size_t>(LedId::Count)] = {
         cfg.pins.ledMenuBack,
         cfg.pins.ledAxisSwap,
-        cfg.pins.ledStatusFault,
-        cfg.pins.ledSpindleWarn
+        cfg.pins.ledStatus,
+        cfg.pins.ledStatusFault
     };
 
     for (size_t i = 0; i < channels_.size(); ++i) {

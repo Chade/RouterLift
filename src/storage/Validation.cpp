@@ -118,8 +118,8 @@ void validatePinMap(const SystemConfig& cfg, ValidationResult& res) {
         {"spindle_run",       p.spindleRun,      true},
         {"led_menu_back",     p.ledMenuBack,     false},
         {"led_axis_swap",     p.ledAxisSwap,     false},
+        {"led_status",        p.ledStatus,       false},
         {"led_status_fault",  p.ledStatusFault,  false},
-        {"led_spindle_warn",  p.ledSpindleWarn,  false},
         {"led_onboard_rgb",   p.ledOnboardRgb,   false}
     };
 

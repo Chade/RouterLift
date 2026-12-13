@@ -408,7 +408,7 @@ const CFG_SECTIONS = [
     ['btn_menu_back','Btn Menu/Back GPIO','int'],['btn_axis_swap','Btn Axis Swap GPIO','int'],
     ['estop','E-Stop GPIO','int'],['probe','Probe GPIO','int'],['spindle_run','Spindle Run GPIO','int'],
     ['led_menu_back','LED Menu/Back GPIO','int'],['led_axis_swap','LED Axis Swap GPIO','int'],
-    ['led_status_fault','LED Status/Fault GPIO','int'],['led_spindle_warn','LED Spindle Warn GPIO','int'],
+    ['led_status','LED Status Green (E-Stop) GPIO','int'],['led_status_fault','LED Fault Red (E-Stop) GPIO','int'],
     ['led_onboard_rgb','Onboard RGB GPIO','int'],
     ['lift_step_inverse','Lift Step Inverse','bool'],['lift_dir_inverse','Lift Dir Inverse','bool'],
     ['lift_enable_inverse','Lift Enable Inverse','bool'],['lift_endstop_active_low','Lift Endstop Active Low','bool'],

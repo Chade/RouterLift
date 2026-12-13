@@ -306,6 +306,21 @@ void testMainScreenAndHoldToExitGuard() {
     ASSERT_TRUE(h.canvas.containsText("TBL"));
     ASSERT_TRUE(h.canvas.containsText("Step: 1.00mm"));
 
+    // Idle unhomed on MainOperating: status=Pulse, statusFault=Off, axisSwap=Off, menuBack=Off
+    {
+        const auto d = h.ui.computeLedDirective(0);
+        ASSERT_EQ(d.menuBack, LedPattern::Off);
+        ASSERT_EQ(d.axisSwap, LedPattern::Off);
+        ASSERT_EQ(d.status, LedPattern::Pulse);
+        ASSERT_EQ(d.statusFault, LedPattern::Off);
+    }
+
+    // Swap axis to Fence -> axisSwap=SolidOn, swap back to Lift -> axisSwap=Off
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 50);
+    ASSERT_EQ(h.ui.computeLedDirective(50).axisSwap, LedPattern::SolidOn);
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 70);
+    ASSERT_EQ(h.ui.computeLedDirective(70).axisSwap, LedPattern::Off);
+
     // Enter TopMenu -> wantsMenuExitHoldBar becomes true, LED MenuBack = SolidOn
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 100);
     ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
@@ -354,8 +369,12 @@ void testMenusPresetsToolsAndSettings() {
     h.ctrl.setLiftRealZeroMach(0.0f);
     h.tick(100);
 
-    // LED ready state when both homed
-    ASSERT_EQ(h.ui.computeLedDirective(100).statusFault, LedPattern::SolidOn);
+    // LED ready state when both homed: eStop Green SolidOn, eStop Red Off
+    {
+        const auto d = h.ui.computeLedDirective(100);
+        ASSERT_EQ(d.status, LedPattern::SolidOn);
+        ASSERT_EQ(d.statusFault, LedPattern::Off);
+    }
 
     // Open TopMenu -> Presets (item index 2) -> Save Current Pos
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 200);
@@ -436,40 +455,74 @@ void testProbeConfirmEstopAndLedDirectives() {
     ASSERT_EQ(h.ui.screen(), UiScreen::ConfirmDialog);
     ASSERT_TRUE(h.probe.isWaitingConfirm());
 
-    // Toggle NO -> YES and confirm -> starts Auto-Probe!
+    // Toggle NO -> YES and confirm -> starts Auto-Probe on MainOperating!
     h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 250);
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 260);
     ASSERT_TRUE(h.probe.isActive());
     ASSERT_TRUE(h.canvas.containsText("AUTO PROBING"));
-    ASSERT_EQ(h.ui.computeLedDirective(260).menuBack, LedPattern::FastBlink);
-    ASSERT_EQ(h.ui.computeLedDirective(260).statusFault, LedPattern::SlowBlink);
+    {
+        const auto d = h.ui.computeLedDirective(260);
+        ASSERT_EQ(d.menuBack, LedPattern::Off);
+        ASSERT_EQ(d.status, LedPattern::FastBlink);
+        ASSERT_EQ(d.statusFault, LedPattern::Off);
+    }
 
     // MenuBack aborts probing
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 270);
     ASSERT_FALSE(h.probe.isActive());
 
-    // Spindle running blocks jog and fast-blinks SpindleWarn LED
+    // Moving & Paused states: Moving -> status=FastBlink, Paused -> both Green & Red SolidOn
+    ASSERT_EQ(h.ctrl.jogRelative(AxisId::Lift, 5.0f), BlockReason::None);
+    h.tick(280);
+    ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Moving);
+    ASSERT_EQ(h.ui.computeLedDirective(280).status, LedPattern::FastBlink);
+    ASSERT_EQ(h.ui.computeLedDirective(280).statusFault, LedPattern::Off);
+
+    ASSERT_TRUE(h.ctrl.togglePauseResume());
+    h.tick(285);
+    ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Paused);
+    ASSERT_EQ(h.ui.computeLedDirective(285).status, LedPattern::SolidOn);
+    ASSERT_EQ(h.ui.computeLedDirective(285).statusFault, LedPattern::SolidOn);
+
+    h.ctrl.abortMotion();
+    h.tick(290);
+    ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Idle);
+
+    // Spindle running interlock: eStop Green Off, eStop Red FastBlink
     h.safety.spindleRunning = true;
     h.tick(300);
-    ASSERT_EQ(h.ui.computeLedDirective(300).spindleWarn, LedPattern::SolidOn);
-    // Requesting probe while spindle running shows spindle block toast & fast-blinks SpindleWarn
+    {
+        const auto d = h.ui.computeLedDirective(300);
+        ASSERT_EQ(d.status, LedPattern::Off);
+        ASSERT_EQ(d.statusFault, LedPattern::FastBlink);
+    }
+    // Requesting probe while spindle running shows spindle block toast & keeps Red FastBlink for 2s
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 310);
     h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 320);
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 330);
     h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 340);
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 350);
-    ASSERT_EQ(h.ui.computeLedDirective(400).spindleWarn, LedPattern::FastBlink);
     h.safety.spindleRunning = false;
+    h.tick(400);
+    ASSERT_EQ(h.ui.computeLedDirective(400).status, LedPattern::Off);
+    ASSERT_EQ(h.ui.computeLedDirective(400).statusFault, LedPattern::FastBlink);
+    // Exit menu back to MainOperating and verify after 2s window expires it returns to Ready
+    h.send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 420);
+    ASSERT_EQ(h.ui.computeLedDirective(2400).status, LedPattern::SolidOn);
+    ASSERT_EQ(h.ui.computeLedDirective(2400).statusFault, LedPattern::Off);
 
-    // E-Stop overlay & clear acknowledgement
+    // E-Stop overlay & clear acknowledgement: eStop Green Off, eStop Red Pulse
     h.safety.estopActive = true;
-    h.tick(500);
+    h.tick(2500);
     ASSERT_TRUE(h.canvas.containsText("!! E-STOP !!"));
-    ASSERT_EQ(h.ui.computeLedDirective(500).statusFault, LedPattern::FastBlink);
+    ASSERT_EQ(h.ui.computeLedDirective(2500).status, LedPattern::Off);
+    ASSERT_EQ(h.ui.computeLedDirective(2500).statusFault, LedPattern::Pulse);
     h.safety.estopActive = false;
-    h.tick(520);
-    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 530);
+    h.tick(2520);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 2530);
     ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Idle);
+    ASSERT_EQ(h.ui.computeLedDirective(2530).status, LedPattern::Pulse); // E-Stop invalidated homing
+    ASSERT_EQ(h.ui.computeLedDirective(2530).statusFault, LedPattern::Off);
 }
 
 } // namespace

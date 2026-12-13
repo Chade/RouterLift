@@ -250,8 +250,8 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
         cJSON_AddNumberToObject(pins, "spindle_run", cfg.pins.spindleRun);
         cJSON_AddNumberToObject(pins, "led_menu_back", cfg.pins.ledMenuBack);
         cJSON_AddNumberToObject(pins, "led_axis_swap", cfg.pins.ledAxisSwap);
+        cJSON_AddNumberToObject(pins, "led_status", cfg.pins.ledStatus);
         cJSON_AddNumberToObject(pins, "led_status_fault", cfg.pins.ledStatusFault);
-        cJSON_AddNumberToObject(pins, "led_spindle_warn", cfg.pins.ledSpindleWarn);
         cJSON_AddNumberToObject(pins, "led_onboard_rgb", cfg.pins.ledOnboardRgb);
         cJSON_AddBoolToObject(pins, "lift_step_inverse", cfg.pins.liftStepInverse);
         cJSON_AddBoolToObject(pins, "lift_dir_inverse", cfg.pins.liftDirInverse);
@@ -366,8 +366,9 @@ bool JsonCodec::deserializeConfig(const std::string& text,
         readInt8(pins, "spindle_run", cfg.pins.spindleRun);
         readInt8(pins, "led_menu_back", cfg.pins.ledMenuBack);
         readInt8(pins, "led_axis_swap", cfg.pins.ledAxisSwap);
+        readInt8(pins, "led_spindle_warn", cfg.pins.ledStatus); // Legacy fallback
+        readInt8(pins, "led_status", cfg.pins.ledStatus);
         readInt8(pins, "led_status_fault", cfg.pins.ledStatusFault);
-        readInt8(pins, "led_spindle_warn", cfg.pins.ledSpindleWarn);
         readInt8(pins, "led_onboard_rgb", cfg.pins.ledOnboardRgb);
         readBool(pins, "lift_step_inverse", cfg.pins.liftStepInverse);
         readBool(pins, "lift_dir_inverse", cfg.pins.liftDirInverse);
