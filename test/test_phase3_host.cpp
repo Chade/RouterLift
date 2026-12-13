@@ -260,6 +260,16 @@ void testCoordinateEngine() {
     ASSERT_NEAR(coords.fenceDisplayToMach(10.0f, fence), 5.0f, 1e-4f);
     ASSERT_NEAR(coords.fenceMachToDisplay(15.0f, fence), 0.0f, 1e-4f);
 
+    // Fence WorkTemp zero & recall base reference (restores ToolOuterDiameter or SpindleCenter)
+    fence.dirSign = 1;
+    coords.setFenceTempWorkZeroAtMach(22.0f, fence);
+    ASSERT_EQ(coords.fenceRefMode(), FenceRefMode::WorkTemp);
+    ASSERT_NEAR(coords.fenceMachToDisplay(22.0f, fence), 0.0f, 1e-4f);
+    ASSERT_NEAR(coords.fenceMachToDisplay(27.0f, fence), 5.0f, 1e-4f);
+    ASSERT_NEAR(coords.fenceDisplayToMach(5.0f, fence), 27.0f, 1e-4f);
+    coords.recallFenceBaseRef();
+    ASSERT_EQ(coords.fenceRefMode(), FenceRefMode::ToolOuterDiameter);
+
     // Clearing tool reverts Fence to Spindle Center while preserving Lift zero
     coords.selectTool(std::nullopt);
     ASSERT_EQ(coords.fenceRefMode(), FenceRefMode::SpindleCenter);
@@ -433,6 +443,58 @@ void testMotionControllerLifecycle() {
     ASSERT_EQ(ctrl.acknowledgeEstopClear(false), BlockReason::None);
     ASSERT_EQ(ctrl.snapshot().state, SystemState::Idle);
     ASSERT_FALSE(backend.isHomed(AxisId::Lift)); // Re-home required after E-stop
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Relative);
+
+    // 7. Per-axis ControlMode independence across Lift & Fence and reset on E-Stop
+    backend.lift.homed = true;
+    backend.fence.homed = false;
+    ctrl.setActiveAxis(AxisId::Lift);
+    ctrl.update(safety);
+    ControlMode outMode = ControlMode::Relative;
+    ASSERT_EQ(ctrl.toggleControlMode(&outMode), BlockReason::None);
+    ASSERT_EQ(outMode, ControlMode::Absolute);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Absolute);
+
+    // Switching to unhomed Fence sees Relative, while Lift remembers Absolute
+    ASSERT_EQ(ctrl.toggleActiveAxis(), AxisId::Fence);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Relative);
+    ASSERT_EQ(ctrl.toggleControlMode(&outMode), BlockReason::AxisNotHomed);
+    ASSERT_EQ(ctrl.toggleActiveAxis(), AxisId::Lift);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Absolute);
+
+    // Home Fence too and verify independent REL/ABS per axis, then E-Stop resets both to REL
+    backend.fence.homed = true;
+    ctrl.update(safety);
+    ASSERT_EQ(ctrl.toggleActiveAxis(), AxisId::Fence);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Relative);
+    safety.estopActive = true;
+    ctrl.update(safety);
+    safety.estopActive = false;
+    ctrl.update(safety);
+    ASSERT_EQ(ctrl.acknowledgeEstopClear(false), BlockReason::None);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Relative);
+    ASSERT_EQ(ctrl.toggleActiveAxis(), AxisId::Lift);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Relative);
+
+    // 8. Active-axis temporary work zero sets display to 0.0 on Lift and Fence independently
+    backend.lift.homed = true;
+    backend.fence.homed = true;
+    backend.lift.posMm = -15.0f;
+    backend.fence.posMm = 35.0f;
+    ctrl.setActiveAxis(AxisId::Lift);
+    ctrl.setActiveAxisWorkZeroHere();
+    ASSERT_EQ(ctrl.snapshot().liftRefMode, LiftRefMode::WorkTemp);
+    ASSERT_NEAR(ctrl.snapshot().liftDisplayMm, 0.0f, 1e-4f);
+    ASSERT_NEAR(ctrl.snapshot().absTargetDisplayMm, 0.0f, 1e-4f);
+
+    ctrl.setActiveAxis(AxisId::Fence);
+    ASSERT_TRUE(ctrl.setFenceRefMode(FenceRefMode::ToolOuterDiameter));
+    ctrl.setActiveAxisWorkZeroHere();
+    ASSERT_EQ(ctrl.snapshot().fenceRefMode, FenceRefMode::WorkTemp);
+    ASSERT_NEAR(ctrl.snapshot().fenceDisplayMm, 0.0f, 1e-4f);
+    ASSERT_NEAR(ctrl.snapshot().absTargetDisplayMm, 0.0f, 1e-4f);
+    ctrl.recallFenceBaseRef();
+    ASSERT_EQ(ctrl.snapshot().fenceRefMode, FenceRefMode::ToolOuterDiameter);
 }
 
 } // namespace

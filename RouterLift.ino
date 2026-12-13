@@ -137,7 +137,7 @@ void printControllerState() {
                   s.liftHomed ? 1 : 0);
     Serial.printf("Fence: disp=%.3f mm (%s) mach=%.3f mm homed=%d tool=%s\n",
                   s.fenceDisplayMm,
-                  (s.fenceRefMode == RouterLift::FenceRefMode::SpindleCenter) ? "CTR" : "OD",
+                  RouterLift::fenceRefModeToTag(s.fenceRefMode),
                   s.fenceMachMm,
                   s.fenceHomed ? 1 : 0,
                   s.activeTool.has_value() ? s.activeTool->name.c_str() : "none");

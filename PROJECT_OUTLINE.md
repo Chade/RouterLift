@@ -380,19 +380,23 @@ The main screen adapts to the selected OLED resolution while always surfacing th
 - **Two-Box Soft-Key Footer Bar (`y = 50..63` on `128×64`):** Every screen and overlay displays two framed rectangular button captions at the bottom of the display matching the two physical buttons directly below the OLED: **Left box** (`ENC_SW`) and **Right box** (`BTN_MENU_BACK`). Transient toasts and the hold-to-exit progress bar temporarily occupy this same `14 px` bottom band when active.
 
 ### 7.2 Navigation Rules
-- **From Main Screen:** Press `BTN_MENU_BACK` → Enter Top-Level Menu.
-- **Inside Menu:**
-  - Rotate Encoder → Scroll items / adjust numeric values.
-  - Short-press `ENC_SW` → Enter submenu / confirm selection / toggle value.
+- **From Main Screen:** Press `BTN_MENU_BACK` → Enter First-Level **Quick Select Menu** (`2 / 4 / 6` rectangular icon tiles rotated in cyclic clockwise order).
+- **Inside Menus:**
+  - Rotate Encoder → Cycle tiles (Quick Menu) / scroll items / adjust numeric values.
+  - Short-press `ENC_SW` → Activate tile / enter submenu / confirm selection / toggle value.
   - Short-press `BTN_MENU_BACK` → Back one level / cancel edit.
-  - Long-press `BTN_MENU_BACK` (with progress bar) at top level → Exit Menu to Main Screen.
+  - Long-press `BTN_MENU_BACK` (with progress bar) at top level (`QuickMenu`) → Exit Menu to Main Screen.
 
 ### 7.3 Menu Tree
 
 ```text
 Main Screen (Live Control)
- └── [BTN_MENU_BACK] Top Menu
-      ├── 1. Switch Axis (Lift <-> Fence)
+ └── [BTN_MENU_BACK] Quick Select Menu (4 cyclic icon tiles)
+      ├── 0 (UL): Home Active Axis
+      ├── 1 (UR): Auto Tool-Length Probe
+      ├── 2 (LR): Set Real Zero Here (Lift Table = 0)
+      └── 3 (LL): Settings -> Full List Menu
+           ├── 1. Switch Axis (Lift <-> Fence)
       ├── 2. Control Mode (Relative <-> Absolute)
       ├── 3. Presets (Active Axis Only)
       │    ├── <Preset 1..N> -> Move to Preset

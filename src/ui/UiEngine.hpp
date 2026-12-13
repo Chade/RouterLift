@@ -19,6 +19,7 @@ namespace RouterLift {
 /// Screens and modal overlays managed by UiEngine.
 enum class UiScreen : uint8_t {
     MainOperating = 0,
+    QuickMenu,
     TopMenu,
     PresetsMenu,
     PresetDeleteMenu,
@@ -85,6 +86,13 @@ private:
         std::function<void()> onSelect;
     };
 
+    struct QuickTileItem {
+        const char* tileLabel = "";
+        const char* softKeyLabel = "";
+        const uint8_t* iconXbm = nullptr;
+        std::function<void()> onSelect;
+    };
+
     void enterScreen(UiScreen next, size_t selected = 0);
     void showToast(const std::string& msg, uint32_t nowMs, uint32_t durationMs = 0);
     void recordSpindleBlock(uint32_t nowMs);
@@ -105,6 +113,7 @@ private:
                            std::function<void()> onCancel = nullptr);
 
     void handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot& snap, uint32_t nowMs);
+    void handleQuickMenuEvent(const InputEvent& ev, uint32_t nowMs);
     void handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs);
     void handleListMenuEvent(const InputEvent& ev, UiScreen backScreen, uint32_t nowMs);
     void handleNumberEditorEvent(const InputEvent& ev, uint32_t nowMs);
@@ -114,6 +123,7 @@ private:
     void handleSetupWizardEvent(const InputEvent& ev, uint32_t nowMs);
 
     std::vector<MenuActionItem> buildActiveMenuItems(uint32_t nowMs);
+    std::vector<QuickTileItem> buildQuickMenuItems(uint32_t nowMs);
     std::vector<MenuActionItem> buildTopMenuItems(uint32_t nowMs);
     std::vector<MenuActionItem> buildPresetsMenuItems(uint32_t nowMs);
     std::vector<MenuActionItem> buildPresetDeleteItems(uint32_t nowMs);
@@ -135,6 +145,7 @@ private:
                         bool rightInverted = false);
 
     void renderMainOperating(const SystemStatusSnapshot& snap);
+    void renderQuickMenu(const std::vector<QuickTileItem>& items);
     void renderSequenceProgress(const SystemStatusSnapshot& snap,
                                 const HomingStatus& homing,
                                 const ProbeStatus& probe);

@@ -42,12 +42,14 @@ bool InputManager::begin(const SystemConfig& cfg) {
     const uint32_t nowMs = millis();
     pinMode(pins_.encoderSw, INPUT_PULLUP);
     pinMode(pins_.btnMenuBack, INPUT_PULLUP);
+    btnEncoderSw_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
     btnEncoderSw_.reset(readPinActive(pins_.encoderSw, true), nowMs);
     btnMenuBack_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
     btnMenuBack_.reset(readPinActive(pins_.btnMenuBack, true), nowMs);
 
     if (pins_.btnAxisSwap >= 0) {
         pinMode(pins_.btnAxisSwap, INPUT_PULLUP);
+        btnAxisSwap_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
         btnAxisSwap_.reset(readPinActive(pins_.btnAxisSwap, true), nowMs);
     }
 

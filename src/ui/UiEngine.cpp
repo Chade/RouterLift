@@ -35,6 +35,105 @@ int decimalsForStep(float stepMm) {
     return 3;
 }
 
+struct Xbm16 {
+    uint8_t bytes[32];
+};
+
+constexpr Xbm16 makeXbm16(const char* const (&rows)[16]) {
+    Xbm16 out {};
+    for (int y = 0; y < 16; ++y) {
+        uint8_t lo = 0;
+        uint8_t hi = 0;
+        for (int x = 0; x < 8; ++x) {
+            if (rows[y][x] == '#') {
+                lo = static_cast<uint8_t>(lo | (1U << x));
+            }
+            if (rows[y][8 + x] == '#') {
+                hi = static_cast<uint8_t>(hi | (1U << x));
+            }
+        }
+        out.bytes[y * 2] = lo;
+        out.bytes[y * 2 + 1] = hi;
+    }
+    return out;
+}
+
+constexpr Xbm16 kIconHome16 = makeXbm16({
+    ".......##.......",
+    "......####......",
+    ".....######.....",
+    "....########....",
+    "...##########...",
+    "..############..",
+    ".##############.",
+    "####..####..####",
+    "..############..",
+    "..############..",
+    "..####....####..",
+    "..####....####..",
+    "..####....####..",
+    "..####....####..",
+    "..############..",
+    "................"
+});
+
+constexpr Xbm16 kIconProbe16 = makeXbm16({
+    ".....######.....",
+    ".....######.....",
+    ".....######.....",
+    ".....######.....",
+    "......####......",
+    "......####......",
+    ".......##.......",
+    "..#....##....#..",
+    "...##..##..##...",
+    "....########....",
+    ".....######.....",
+    "......####......",
+    "................",
+    ".##############.",
+    ".##############.",
+    "................"
+});
+
+constexpr Xbm16 kIconZero16 = makeXbm16({
+    ".......##.......",
+    ".......##.......",
+    "....########....",
+    "...##..##..##...",
+    "..##........##..",
+    "..#..........#..",
+    "..#..........#..",
+    "####...##...####",
+    "####...##...####",
+    "..#..........#..",
+    "..#..........#..",
+    "..##........##..",
+    "...##..##..##...",
+    "....########....",
+    ".......##.......",
+    ".......##......."
+});
+
+constexpr Xbm16 kIconSettings16 = makeXbm16({
+    "......####......",
+    "......####......",
+    "..##.######.##..",
+    "..############..",
+    "...##########...",
+    "...###....###...",
+    "#####......#####",
+    "#####......#####",
+    "#####......#####",
+    "#####......#####",
+    "...###....###...",
+    "...##########...",
+    "..############..",
+    "..##.######.##..",
+    "......####......",
+    "......####......"
+});
+
 constexpr uint32_t kWizardStepsPerRevChoices[] = {100U, 200U, 400U};
 constexpr uint8_t kWizardMicrostepChoices[] = {1U, 2U, 4U, 8U, 16U, 32U, 64U, 128U};
 
@@ -90,7 +189,7 @@ bool UiEngine::startSetupWizardIfNeeded() {
 }
 
 bool UiEngine::wantsMenuExitHoldBar() const {
-    return screen_ == UiScreen::TopMenu;
+    return screen_ == UiScreen::QuickMenu;
 }
 
 void UiEngine::enterScreen(UiScreen next, size_t selected) {
@@ -161,6 +260,8 @@ void UiEngine::openConfirmDialog(const std::string& title,
 
 UiScreen UiEngine::parentScreenFor(UiScreen s) const {
     switch (s) {
+        case UiScreen::TopMenu:
+            return UiScreen::QuickMenu;
         case UiScreen::PresetsMenu:
         case UiScreen::ZeroMenu:
         case UiScreen::ToolsMenu:
@@ -302,6 +403,9 @@ void UiEngine::handleEvent(const InputEvent& ev, uint32_t nowMs) {
         case UiScreen::MainOperating:
             handleMainEvent(ev, snap, nowMs);
             break;
+        case UiScreen::QuickMenu:
+            handleQuickMenuEvent(ev, nowMs);
+            break;
         case UiScreen::TopMenu:
             handleTopMenuEvent(ev, nowMs);
             break;
@@ -366,10 +470,28 @@ void UiEngine::handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot&
                     }
                 }
             } else if (ev.button == ButtonId::MenuBack) {
-                enterScreen(UiScreen::TopMenu, 0);
+                enterScreen(UiScreen::QuickMenu, 0);
             } else if (ev.button == ButtonId::AxisSwap) {
                 const AxisId next = controller_.toggleActiveAxis();
                 showToast(std::string("Axis: ") + axisIdToString(next), nowMs);
+            }
+            break;
+        case InputEventType::ButtonLongPress:
+            if (ev.button == ButtonId::EncoderSw) {
+                ControlMode mode = ControlMode::Relative;
+                const BlockReason reason = controller_.toggleControlMode(&mode);
+                if (reason == BlockReason::AxisNotHomed) {
+                    showToast(std::string(axisIdToString(snap.activeAxis)) + " not homed", nowMs);
+                } else if (reason != BlockReason::None) {
+                    notifyBlockReason(reason, nowMs);
+                } else {
+                    showToast(std::string(axisIdToString(snap.activeAxis)) + " -> " +
+                                  controlModeToString(mode),
+                              nowMs);
+                }
+            } else if (ev.button == ButtonId::AxisSwap) {
+                controller_.setActiveAxisWorkZeroHere();
+                showToast(std::string(axisIdToString(snap.activeAxis)) + " Work Zero", nowMs);
             }
             break;
         default:
@@ -377,7 +499,68 @@ void UiEngine::handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot&
     }
 }
 
-void UiEngine::handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs) {
+std::vector<UiEngine::QuickTileItem> UiEngine::buildQuickMenuItems(uint32_t nowMs) {
+    // Clockwise order for 4 tiles: 0=Upper-Left, 1=Upper-Right, 2=Lower-Right, 3=Lower-Left
+    std::vector<QuickTileItem> items;
+    items.push_back({
+        "Home",
+        "Home",
+        kIconHome16.bytes,
+        [this, nowMs]() {
+            const BlockReason r = homing_.startHomeAxis(controller_.snapshot().activeAxis);
+            if (r != BlockReason::None) {
+                notifyBlockReason(r, nowMs);
+            } else {
+                enterScreen(UiScreen::MainOperating, 0);
+            }
+        }
+    });
+    items.push_back({
+        "Probe",
+        "Probe",
+        kIconProbe16.bytes,
+        [this, nowMs]() {
+            const BlockReason r = probe_.requestProbe();
+            if (r != BlockReason::None) {
+                notifyBlockReason(r, nowMs);
+                return;
+            }
+            openConfirmDialog(
+                "Auto-Probe",
+                "Router OFF & block",
+                "clear above bit?",
+                UiScreen::QuickMenu,
+                [this, nowMs]() {
+                    const BlockReason sr = probe_.confirmAndStart();
+                    if (sr != BlockReason::None) {
+                        notifyBlockReason(sr, nowMs);
+                    } else {
+                        enterScreen(UiScreen::MainOperating, 0);
+                    }
+                },
+                [this]() { probe_.cancelPendingConfirm(); });
+        }
+    });
+    items.push_back({
+        "Zero",
+        "RealZero",
+        kIconZero16.bytes,
+        [this, nowMs]() {
+            controller_.setLiftRealZeroHere();
+            enterScreen(UiScreen::MainOperating, 0);
+            showToast("Real Zero set", nowMs);
+        }
+    });
+    items.push_back({
+        "Menu",
+        "Settings",
+        kIconSettings16.bytes,
+        [this]() { enterScreen(UiScreen::TopMenu, 0); }
+    });
+    return items;
+}
+
+void UiEngine::handleQuickMenuEvent(const InputEvent& ev, uint32_t nowMs) {
     switch (ev.type) {
         case InputEventType::ButtonHoldStart:
             if (ev.button == ButtonId::MenuBack) {
@@ -411,14 +594,32 @@ void UiEngine::handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs) {
                 showToast("Hold Back to exit", nowMs);
                 return;
             }
-            handleListMenuEvent(ev, UiScreen::TopMenu, nowMs);
+            if (ev.button == ButtonId::EncoderSw) {
+                auto items = buildQuickMenuItems(nowMs);
+                if (!items.empty() && selectedIndex_ < items.size() && items[selectedIndex_].onSelect) {
+                    items[selectedIndex_].onSelect();
+                }
+            }
             break;
-        case InputEventType::EncoderDelta:
-            handleListMenuEvent(ev, UiScreen::TopMenu, nowMs);
+        case InputEventType::EncoderDelta: {
+            const auto items = buildQuickMenuItems(nowMs);
+            if (!items.empty() && ev.value != 0) {
+                const int32_t n = static_cast<int32_t>(items.size());
+                int32_t next = (static_cast<int32_t>(selectedIndex_) + ev.value) % n;
+                if (next < 0) {
+                    next += n;
+                }
+                selectedIndex_ = static_cast<size_t>(next);
+            }
             break;
+        }
         default:
             break;
     }
+}
+
+void UiEngine::handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs) {
+    handleListMenuEvent(ev, UiScreen::QuickMenu, nowMs);
 }
 
 void UiEngine::handleListMenuEvent(const InputEvent& ev, UiScreen backScreen, uint32_t nowMs) {
@@ -727,14 +928,19 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildZeroMenuItems(uint32_t nowM
     items.push_back({
         "Recall Real Zero",
         [this, nowMs]() {
-            controller_.recallLiftRealZero();
-            showToast("Table Zero active", nowMs);
+            if (controller_.snapshot().activeAxis == AxisId::Lift) {
+                controller_.recallLiftRealZero();
+                showToast("Table Zero active", nowMs);
+            } else {
+                controller_.recallFenceBaseRef();
+                showToast("Fence Ref active", nowMs);
+            }
         }
     });
     items.push_back({
         "Set Temp Work Zero",
         [this, nowMs]() {
-            controller_.setLiftTempWorkZeroHere();
+            controller_.setActiveAxisWorkZeroHere();
             showToast("Work Zero set", nowMs);
         }
     });
@@ -751,8 +957,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildToolsMenuItems(uint32_t now
         [this]() { enterScreen(UiScreen::ToolSelectMenu, 0); }
     });
     items.push_back({
-        std::string("Fence Ref: ") +
-            ((snap.fenceRefMode == FenceRefMode::SpindleCenter) ? "CTR" : "OD"),
+        std::string("Fence Ref: ") + fenceRefModeToTag(snap.fenceRefMode),
         [this, nowMs]() {
             if (!controller_.snapshot().activeTool.has_value()) {
                 showToast("Select a tool first", nowMs);
@@ -1183,9 +1388,14 @@ void UiEngine::render(uint32_t nowMs) {
             case UiScreen::MainOperating:
                 renderMainOperating(snap);
                 break;
+            case UiScreen::QuickMenu: {
+                const auto items = buildQuickMenuItems(nowMs);
+                renderQuickMenu(items);
+                break;
+            }
             case UiScreen::TopMenu: {
                 const auto items = buildTopMenuItems(nowMs);
-                renderListMenu("MENU", items, "Select", "Hold:Exit");
+                renderListMenu("MENU", items, "Select", "Back");
                 break;
             }
             case UiScreen::PresetsMenu: {
@@ -1254,13 +1464,101 @@ void UiEngine::render(uint32_t nowMs) {
         }
     }
 
-    if (screen_ == UiScreen::TopMenu && holdActive_) {
+    if (screen_ == UiScreen::QuickMenu && holdActive_) {
         renderHoldExitBar();
     } else {
         renderToast(nowMs);
     }
 
     canvas_.sendBuffer();
+}
+
+void UiEngine::renderQuickMenu(const std::vector<QuickTileItem>& items) {
+    const uint16_t w = canvas_.width();
+    const uint16_t h = canvas_.height();
+    const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
+    const uint16_t barH = softKeyBarHeight();
+    const int16_t barY = static_cast<int16_t>(h > barH ? h - barH : 0);
+    const int16_t areaH = static_cast<int16_t>(barY > 2 ? barY - 2 : barY);
+
+    const size_t count = items.size();
+    const size_t cols = (count <= 4U) ? 2U : 3U;
+    const size_t rows = (count <= 2U) ? 1U : 2U;
+    constexpr int16_t kGap = 2;
+
+    const int16_t totalGapX = static_cast<int16_t>((cols - 1U) * static_cast<size_t>(kGap));
+    const int16_t totalGapY = static_cast<int16_t>((rows - 1U) * static_cast<size_t>(kGap));
+    const int16_t baseTileW = static_cast<int16_t>(
+        w > static_cast<uint16_t>(totalGapX) ? (w - totalGapX) / cols : w / cols);
+    const int16_t baseTileH = static_cast<int16_t>(
+        areaH > totalGapY ? (areaH - totalGapY) / static_cast<int16_t>(rows) : areaH);
+
+    for (size_t idx = 0; idx < count && idx < 6U; ++idx) {
+        // Cyclic clockwise perimeter order: top row left->right, bottom row right->left
+        size_t row = 0;
+        size_t col = 0;
+        if (rows == 1U || idx < cols) {
+            row = 0;
+            col = idx;
+        } else {
+            row = 1;
+            const size_t offset = idx - cols;
+            col = (cols - 1U) - std::min(offset, cols - 1U);
+        }
+
+        const int16_t tx = static_cast<int16_t>(col * static_cast<size_t>(baseTileW + kGap));
+        const int16_t ty = static_cast<int16_t>(row * static_cast<size_t>(baseTileH + kGap));
+        const int16_t tw = (col + 1U == cols) ? static_cast<int16_t>(w - tx) : baseTileW;
+        const int16_t th = (row + 1U == rows) ? static_cast<int16_t>(areaH - ty) : baseTileH;
+
+        const bool selected = (idx == selectedIndex_);
+        if (selected) {
+            canvas_.setDrawColor(0);
+            canvas_.drawBox(tx, ty, tw, th);
+            canvas_.setDrawColor(1);
+            canvas_.drawFrame(tx, ty, tw, th);
+        } else {
+            canvas_.setDrawColor(1);
+            canvas_.drawBox(tx, ty, tw, th);
+            canvas_.setDrawColor(0);
+        }
+
+        const QuickTileItem& item = items[idx];
+        constexpr int16_t kIconSize = 16;
+        constexpr int16_t kIconTextGap = 3;
+        const uint16_t labelW = (item.tileLabel && item.tileLabel[0] != '\0')
+                                    ? canvas_.textWidth(FontSize::Small, item.tileLabel)
+                                    : 0U;
+
+        if (item.iconXbm != nullptr) {
+            const bool showLabel = (labelW > 0U) &&
+                                   (kIconSize + kIconTextGap + static_cast<int16_t>(labelW) <= tw - 4);
+            const int16_t contentW = showLabel
+                                         ? static_cast<int16_t>(kIconSize + kIconTextGap + labelW)
+                                         : kIconSize;
+            const int16_t cx = static_cast<int16_t>(tx + (tw > contentW ? (tw - contentW) / 2 : 1));
+            const int16_t iy = static_cast<int16_t>(ty + (th > kIconSize ? (th - kIconSize) / 2 : 0));
+            canvas_.drawXbm(cx, iy, kIconSize, kIconSize, item.iconXbm);
+            if (showLabel) {
+                const int16_t ly = static_cast<int16_t>(
+                    ty + (th > static_cast<int16_t>(smallH) ? (th - static_cast<int16_t>(smallH)) / 2 : 0));
+                canvas_.drawText(static_cast<int16_t>(cx + kIconSize + kIconTextGap),
+                                 ly,
+                                 FontSize::Small,
+                                 item.tileLabel);
+            }
+        } else if (labelW > 0U) {
+            const int16_t lx = static_cast<int16_t>(tx + (tw > static_cast<int16_t>(labelW) ? (tw - static_cast<int16_t>(labelW)) / 2 : 1));
+            const int16_t ly = static_cast<int16_t>(ty + (th > static_cast<int16_t>(smallH) ? (th - static_cast<int16_t>(smallH)) / 2 : 0));
+            canvas_.drawText(lx, ly, FontSize::Small, item.tileLabel);
+        }
+        canvas_.setDrawColor(1);
+    }
+
+    const char* leftKey = (!items.empty() && selectedIndex_ < items.size())
+                              ? items[selectedIndex_].softKeyLabel
+                              : "Select";
+    renderSoftKeys(leftKey, "Hold:Exit");
 }
 
 void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
@@ -1273,7 +1571,7 @@ void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
     const bool homed = isLift ? snap.liftHomed : snap.fenceHomed;
     const char* refTag = isLift
                              ? ((snap.liftRefMode == LiftRefMode::TableReal) ? "TBL" : "WRK")
-                             : ((snap.fenceRefMode == FenceRefMode::SpindleCenter) ? "CTR" : "OD");
+                             : fenceRefModeToTag(snap.fenceRefMode);
 
     // Header bar
     std::string left = std::string(isLift ? "[LIFT]" : "[FENCE]") + " " +
@@ -1372,7 +1670,10 @@ void UiEngine::renderEstopOverlay(const SystemStatusSnapshot& snap) {
     canvas_.drawFrame(0, 0, static_cast<int16_t>(w), upperH);
     canvas_.drawBox(0, 0, static_cast<int16_t>(w), static_cast<int16_t>(medH + 3));
     canvas_.setDrawColor(0);
-    canvas_.drawText(4, 2, FontSize::Medium, "!! E-STOP !!");
+    constexpr const char* kTitle = "!! E-STOP !!";
+    const uint16_t titleW = canvas_.textWidth(FontSize::Medium, kTitle);
+    const int16_t titleX = static_cast<int16_t>(w > titleW ? (w - titleW) / 2 : 0);
+    canvas_.drawText(titleX, 2, FontSize::Medium, kTitle);
     canvas_.setDrawColor(1);
 
     canvas_.drawText(4, static_cast<int16_t>(medH + 5), FontSize::Small,
@@ -1671,7 +1972,7 @@ UiLedDirective UiEngine::computeLedDirective(uint32_t nowMs) const {
     UiLedDirective dir;
 
     // Menu/Back button LED (LED_MENU_BACK)
-    if (screen_ == UiScreen::TopMenu && holdActive_) {
+    if (screen_ == UiScreen::QuickMenu && holdActive_) {
         dir.menuBack = LedPattern::Pulse;
     } else if (screen_ != UiScreen::MainOperating) {
         dir.menuBack = LedPattern::SolidOn;

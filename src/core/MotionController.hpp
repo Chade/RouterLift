@@ -133,11 +133,14 @@ public:
                                      std::string* errOut = nullptr);
     BlockReason goToToolChangePosition();
 
-    // Lift Zeroing
+    // Lift & Fence Zeroing
     void setLiftRealZeroHere();
     void setLiftRealZeroMach(float realZeroMachMm);
     void setLiftTempWorkZeroHere();
     void recallLiftRealZero();
+    void setFenceTempWorkZeroHere();
+    void recallFenceBaseRef();
+    void setActiveAxisWorkZeroHere();
 
     // Tool Selection & Fence Reference
     bool selectToolById(uint32_t id);
@@ -165,6 +168,8 @@ private:
     };
 
     void refreshStateLocked();
+    ControlMode& activeControlModeLocked();
+    ControlMode activeControlModeLocked() const;
     void syncAbsTargetToActiveAxisLocked(const SystemConfig& cfg);
     SafetyCheckContext makeSafetyContextLocked(AxisId axis) const;
     BlockReason executeMachineMoveLocked(AxisId axis,
@@ -185,7 +190,8 @@ private:
     CoordinateEngine coords_;
     SystemState state_ = SystemState::Idle;
     AxisId activeAxis_ = AxisId::Lift;
-    ControlMode controlMode_ = ControlMode::Relative;
+    ControlMode liftControlMode_ = ControlMode::Relative;
+    ControlMode fenceControlMode_ = ControlMode::Relative;
     JogAccuracy jogAccuracy_ = JogAccuracy::Coarse;
     float absTargetDisplayMm_ = 0.0f;
 

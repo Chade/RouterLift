@@ -72,10 +72,20 @@ public:
         uint8_t color;
     };
 
+    struct DrawnBitmap {
+        int16_t x;
+        int16_t y;
+        uint16_t w;
+        uint16_t h;
+        uint8_t color;
+        const uint8_t* bits;
+    };
+
     void clear() override {
         texts.clear();
         frames.clear();
         boxes.clear();
+        bitmaps.clear();
         boxCount = 0;
         frameCount = 0;
         drawColor = 1;
@@ -97,6 +107,9 @@ public:
     void drawBox(int16_t x, int16_t y, int16_t w, int16_t h) override {
         ++boxCount;
         boxes.push_back({x, y, w, h, drawColor});
+    }
+    void drawXbm(int16_t x, int16_t y, uint16_t w, uint16_t h, const uint8_t* bits) override {
+        bitmaps.push_back({x, y, w, h, drawColor, bits});
     }
     void sendBuffer() override { ++sendCount; }
 
@@ -148,6 +161,7 @@ public:
     std::vector<DrawnText> texts;
     std::vector<DrawnRect> frames;
     std::vector<DrawnRect> boxes;
+    std::vector<DrawnBitmap> bitmaps;
 };
 
 class MemoryFileSystem : public IFileSystem {
@@ -371,15 +385,15 @@ void testMainScreenAndHoldToExitGuard() {
     h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 70);
     ASSERT_EQ(h.ui.computeLedDirective(70).axisSwap, LedPattern::Off);
 
-    // Enter TopMenu -> wantsMenuExitHoldBar becomes true, LED MenuBack = SolidOn
+    // Enter QuickMenu -> wantsMenuExitHoldBar becomes true, LED MenuBack = SolidOn
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 100);
-    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
     ASSERT_TRUE(h.ui.wantsMenuExitHoldBar());
     ASSERT_EQ(h.ui.computeLedDirective(100).menuBack, LedPattern::SolidOn);
 
-    // Short press MenuBack inside TopMenu must NOT exit
+    // Short press MenuBack inside QuickMenu must NOT exit
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 120);
-    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
     ASSERT_TRUE(h.canvas.containsText("Hold Back to exit"));
 
     // Hold start + progress draws hold bar without toast overlap and uses XOR color (2) on text
@@ -399,9 +413,9 @@ void testMainScreenAndHoldToExitGuard() {
     }
     ASSERT_EQ(h.ui.computeLedDirective(500).menuBack, LedPattern::Pulse);
 
-    // Early release cancels exit and stays in TopMenu
+    // Early release cancels exit and stays in QuickMenu
     h.send({InputEventType::ButtonHoldCancel, ButtonId::MenuBack, 0, 0}, 600);
-    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
     ASSERT_FALSE(h.canvas.containsText("Hold to exit menu"));
 
     // Full long press exits safely back to MainOperating
@@ -426,8 +440,11 @@ void testMenusPresetsToolsAndSettings() {
         ASSERT_EQ(d.statusFault, LedPattern::Off);
     }
 
-    // Open TopMenu -> Presets (item index 2) -> Save Current Pos
+    // Open QuickMenu -> Menu/Settings tile (index 3) -> TopMenu -> Presets (item index 2) -> Save Current Pos
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 200);
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 203);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 206);
+    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
     h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 2, 0}, 210);
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 220);
     ASSERT_EQ(h.ui.screen(), UiScreen::PresetsMenu);
@@ -479,8 +496,9 @@ void testMenusPresetsToolsAndSettings() {
     ASSERT_NEAR(h.storage.getConfig().ui.coarseStepMm, 2.0f, 1e-4f);
 
     // Exit back to MainOperating -> RecalibratePrompt appears automatically and can be dismissed
-    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 410);
-    h.send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 420);
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 410); // Settings -> TopMenu
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 415); // TopMenu -> QuickMenu
+    h.send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 420); // QuickMenu -> MainOperating
     ASSERT_EQ(h.ui.screen(), UiScreen::RecalibratePrompt);
     ASSERT_TRUE(h.canvas.containsText("RECALIBRATE Z?"));
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 430); // Dismiss (Keep Zero)
@@ -495,8 +513,10 @@ void testProbeConfirmEstopAndLedDirectives() {
     h.backend.fence.homed = true;
     h.tick(100);
 
-    // Open Zero & Calibrate (index 3) -> Auto Tool Probe (index 3) -> ConfirmDialog
+    // Open QuickMenu -> Settings/Menu tile -> TopMenu -> Zero & Calibrate (index 3) -> Auto Tool Probe (index 3) -> ConfirmDialog
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 200);
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 203);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 206);
     h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 210);
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 220);
     ASSERT_EQ(h.ui.screen(), UiScreen::ZeroMenu);
@@ -547,16 +567,14 @@ void testProbeConfirmEstopAndLedDirectives() {
         ASSERT_EQ(d.statusFault, LedPattern::FastBlink);
     }
     // Requesting probe while spindle running shows spindle block toast & keeps Red FastBlink for 2s
-    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 310);
-    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 320);
-    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 330);
-    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 340);
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 310); // QuickMenu (Home=0)
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 320);     // Probe tile (1)
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 350);
     h.safety.spindleRunning = false;
     h.tick(400);
     ASSERT_EQ(h.ui.computeLedDirective(400).status, LedPattern::Off);
     ASSERT_EQ(h.ui.computeLedDirective(400).statusFault, LedPattern::FastBlink);
-    // Exit menu back to MainOperating and verify after 2s window expires it returns to Ready
+    // Exit QuickMenu back to MainOperating and verify after 2s window expires it returns to Ready
     h.send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 420);
     ASSERT_EQ(h.ui.computeLedDirective(2400).status, LedPattern::SolidOn);
     ASSERT_EQ(h.ui.computeLedDirective(2400).statusFault, LedPattern::Off);
@@ -607,13 +625,20 @@ void testSoftKeyFooterAcrossScreens() {
     ASSERT_TRUE(h.canvas.hasSoftKeyText("Menu", true));
     ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
 
-    // TopMenu -> Select / Hold:Exit
+    // QuickMenu -> Home / Hold:Exit, then Settings tile -> TopMenu -> Select / Back
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 100);
-    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
     ASSERT_TRUE(h.canvas.hasBottomRectAt(0, 63));
     ASSERT_TRUE(h.canvas.hasBottomRectAt(65, 63));
-    ASSERT_TRUE(h.canvas.hasSoftKeyText("Select", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Home", false));
     ASSERT_TRUE(h.canvas.hasSoftKeyText("Hold:Exit", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 103); // Menu tile (index 3)
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 106);
+    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Select", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Back", true));
     ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
 
     // Settings -> NumberEditor -> Save / Cancel, non-overlapping upper text
@@ -657,6 +682,16 @@ void testSoftKeyFooterAcrossScreens() {
     // EstopOverlay -> active: left empty, right empty; released: left Clear, right empty
     h.safety.estopActive = true;
     h.tick(230);
+    {
+        bool foundCenteredTitle = false;
+        for (const auto& t : h.canvas.texts) {
+            if (t.text == "!! E-STOP !!" && t.x == 22) {
+                foundCenteredTitle = true;
+                break;
+            }
+        }
+        ASSERT_TRUE(foundCenteredTitle);
+    }
     ASSERT_TRUE(h.canvas.hasBottomRectAt(0, 63));
     ASSERT_TRUE(h.canvas.hasBottomRectAt(65, 63));
     ASSERT_FALSE(h.canvas.hasSoftKeyText("Clear", false));
@@ -756,6 +791,221 @@ void testDroAlwaysMatchesUltrafineDecimals() {
     ASSERT_TRUE(h.canvas.containsText("Step: 1.0mm (COARSE)"));
 }
 
+void testMainScreenEncoderLongPressModeToggle() {
+    Harness h;
+
+    // 1. Unhomed Lift + EncoderSw long press -> stays REL and shows "Lift not homed"
+    h.send({InputEventType::ButtonLongPress, ButtonId::EncoderSw, 0, 100}, 100);
+    ASSERT_EQ(h.ctrl.snapshot().controlMode, ControlMode::Relative);
+    ASSERT_TRUE(h.canvas.containsText("Lift not homed"));
+
+    // 2. Home Lift -> EncoderSw long press switches Lift to ABS
+    h.backend.lift.homed = true;
+    h.tick(150);
+    h.send({InputEventType::ButtonLongPress, ButtonId::EncoderSw, 0, 100}, 200);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Lift);
+    ASSERT_EQ(h.ctrl.snapshot().controlMode, ControlMode::Absolute);
+    ASSERT_TRUE(h.canvas.containsText("Lift -> ABS"));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Move", false));
+
+    // 3. Swap to Fence -> Fence stays REL; swap back to Lift -> Lift stays ABS
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 300);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
+    ASSERT_EQ(h.ctrl.snapshot().controlMode, ControlMode::Relative);
+    ASSERT_TRUE(h.canvas.containsText("[FENCE] REL"));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("StepSize", false));
+
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 400);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Lift);
+    ASSERT_EQ(h.ctrl.snapshot().controlMode, ControlMode::Absolute);
+    ASSERT_TRUE(h.canvas.containsText("[LIFT] ABS"));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Move", false));
+
+    // 4. Moving state ignores EncoderSw long press
+    ASSERT_EQ(h.ctrl.jogRelative(AxisId::Lift, 2.0f), BlockReason::None);
+    h.tick(450);
+    ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Moving);
+    h.send({InputEventType::ButtonLongPress, ButtonId::EncoderSw, 0, 100}, 460);
+    ASSERT_EQ(h.ctrl.snapshot().controlMode, ControlMode::Absolute);
+    h.ctrl.abortMotion();
+    h.tick(470);
+
+    // 5. EncoderSw long press while idle returns Lift to REL
+    h.send({InputEventType::ButtonLongPress, ButtonId::EncoderSw, 0, 100}, 500);
+    ASSERT_EQ(h.ctrl.snapshot().controlMode, ControlMode::Relative);
+    ASSERT_TRUE(h.canvas.containsText("Lift -> REL"));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("StepSize", false));
+}
+
+void testMainScreenAxisSwapLongPressWorkZero() {
+    Harness h;
+    h.backend.lift.homed = true;
+    h.backend.fence.homed = true;
+    h.backend.lift.posMm = -15.0f;
+    h.backend.fence.posMm = 40.0f;
+    h.ctrl.setLiftRealZeroMach(0.0f);
+    h.tick(100);
+
+    // 1. Long-press AxisSwap on Lift sets Lift Work Zero (axis stays Lift)
+    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 150);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Lift);
+    ASSERT_EQ(h.ctrl.snapshot().liftRefMode, LiftRefMode::WorkTemp);
+    ASSERT_NEAR(h.ctrl.snapshot().liftDisplayMm, 0.0f, 1e-4f);
+    ASSERT_TRUE(h.canvas.containsText("+0.00 mm"));
+    ASSERT_TRUE(h.canvas.containsText("WRK"));
+    ASSERT_TRUE(h.canvas.containsText("Lift Work Zero"));
+
+    // 2. Short-press AxisSwap switches to Fence; long-press AxisSwap sets Fence Work Zero
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 200);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
+    ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::SpindleCenter);
+
+    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 250);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
+    ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::WorkTemp);
+    ASSERT_NEAR(h.ctrl.snapshot().fenceDisplayMm, 0.0f, 1e-4f);
+    ASSERT_TRUE(h.canvas.containsText("+0.00 mm"));
+    ASSERT_TRUE(h.canvas.containsText("WRK"));
+    ASSERT_TRUE(h.canvas.containsText("Fence Work Zero"));
+
+    // 3. Long-press AxisSwap is ignored while moving
+    h.ctrl.recallFenceBaseRef();
+    ASSERT_EQ(h.ctrl.jogRelative(AxisId::Fence, 2.0f), BlockReason::None);
+    h.tick(300);
+    ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Moving);
+    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 310);
+    ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::SpindleCenter);
+    h.ctrl.abortMotion();
+    h.tick(320);
+}
+
+void testQuickSelectMenuTilesAndCyclicOrder() {
+    Harness h;
+    h.backend.lift.homed = true;
+    h.backend.fence.homed = true;
+    h.backend.lift.posMm = -12.0f;
+
+    auto findBox = [&](int16_t x, int16_t y, int16_t w, int16_t ht, uint8_t color) {
+        for (const auto& b : h.canvas.boxes) {
+            if (b.x == x && b.y == y && b.w == w && b.h == ht && b.color == color) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto findFrame = [&](int16_t x, int16_t y, int16_t w, int16_t ht, uint8_t color) {
+        for (const auto& f : h.canvas.frames) {
+            if (f.x == x && f.y == y && f.w == w && f.h == ht && f.color == color) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto findBitmapInTile = [&](int16_t x, int16_t y, int16_t w, int16_t ht, uint8_t color) {
+        for (const auto& bm : h.canvas.bitmaps) {
+            if (bm.x >= x && bm.x + static_cast<int16_t>(bm.w) <= x + w &&
+                bm.y >= y && bm.y + static_cast<int16_t>(bm.h) <= y + ht &&
+                bm.color == color) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto findTextInTile = [&](const std::string& label, int16_t x, int16_t y, int16_t w, int16_t ht, uint8_t color) {
+        for (const auto& t : h.canvas.texts) {
+            if (t.text == label && t.color == color &&
+                t.x >= x && t.x < x + w && t.yTop >= y && t.yTop < y + ht) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // 1. Enter QuickMenu -> index 0 (UL Home) selected: black box + white frame + white icon/text;
+    //    other 3 tiles: solid white fill + black icon/text
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 100);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
+    ASSERT_TRUE(h.ui.wantsMenuExitHoldBar());
+    ASSERT_TRUE(findBox(0, 0, 63, 23, 0) && findFrame(0, 0, 63, 23, 1));
+    ASSERT_TRUE(findBitmapInTile(0, 0, 63, 23, 1));
+    ASSERT_TRUE(findTextInTile("Home", 0, 0, 63, 23, 1));
+    ASSERT_TRUE(findBox(65, 0, 63, 23, 1) && findBitmapInTile(65, 0, 63, 23, 0) && findTextInTile("Probe", 65, 0, 63, 23, 0));
+    ASSERT_TRUE(findBox(65, 25, 63, 23, 1) && findBitmapInTile(65, 25, 63, 23, 0) && findTextInTile("Zero", 65, 25, 63, 23, 0));
+    ASSERT_TRUE(findBox(0, 25, 63, 23, 1) && findBitmapInTile(0, 25, 63, 23, 0) && findTextInTile("Menu", 0, 25, 63, 23, 0));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Home", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Hold:Exit", true));
+
+    // 2. Cyclic clockwise traversal: UL(0) -> UR(1) -> LR(2) -> LL(3) -> UL(0)
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 110);
+    ASSERT_TRUE(findBox(65, 0, 63, 23, 0) && findFrame(65, 0, 63, 23, 1) && findBitmapInTile(65, 0, 63, 23, 1));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Probe", false));
+
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 120);
+    ASSERT_TRUE(findBox(65, 25, 63, 23, 0) && findFrame(65, 25, 63, 23, 1) && findBitmapInTile(65, 25, 63, 23, 1));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("RealZero", false));
+
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 130);
+    ASSERT_TRUE(findBox(0, 25, 63, 23, 0) && findFrame(0, 25, 63, 23, 1) && findBitmapInTile(0, 25, 63, 23, 1));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Settings", false));
+
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 140);
+    ASSERT_TRUE(findBox(0, 0, 63, 23, 0) && findFrame(0, 0, 63, 23, 1));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Home", false));
+
+    // Counter-clockwise wrap: UL(0) -> LL(3)
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 150);
+    ASSERT_TRUE(findBox(0, 25, 63, 23, 0) && findFrame(0, 25, 63, 23, 1));
+
+    // 3. Zero tile (index 2) sets Lift Real Zero and returns to MainOperating
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 160); // 3 -> 2
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 170);
+    ASSERT_EQ(h.ui.screen(), UiScreen::MainOperating);
+    ASSERT_TRUE(h.ctrl.snapshot().liftRealZeroSet);
+    ASSERT_NEAR(h.ctrl.snapshot().liftDisplayMm, 0.0f, 1e-4f);
+    ASSERT_TRUE(h.canvas.containsText("Real Zero set"));
+
+    // 4. Probe tile (index 1) opens ConfirmDialog; cancelling returns to QuickMenu
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 180);
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 190);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 200);
+    ASSERT_EQ(h.ui.screen(), UiScreen::ConfirmDialog);
+    ASSERT_TRUE(h.probe.isWaitingConfirm());
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 210);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
+    ASSERT_FALSE(h.probe.isWaitingConfirm());
+
+    // 5. Home tile (already at index 0 after ConfirmDialog cancel) homes ONLY the active axis
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Lift);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 230);
+    ASSERT_TRUE(h.homing.isActive());
+    ASSERT_TRUE(h.backend.lift.homing);
+    ASSERT_FALSE(h.backend.fence.homing);
+    ASSERT_EQ(h.ui.screen(), UiScreen::MainOperating);
+    h.homing.abort();
+    h.tick(240);
+
+    // Swap active axis to Fence -> Home tile now homes Fence only
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 242);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 244);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 246);
+    ASSERT_TRUE(h.homing.isActive());
+    ASSERT_TRUE(h.backend.fence.homing);
+    ASSERT_FALSE(h.backend.lift.homing);
+    h.homing.abort();
+    h.tick(248);
+
+    // 6. Settings tile (index 3) opens full TopMenu list; MenuBack goes back to QuickMenu
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 250);
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 260);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 270);
+    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 280);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
+    h.send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 290);
+    ASSERT_EQ(h.ui.screen(), UiScreen::MainOperating);
+}
+
 } // namespace
 
 int main() {
@@ -765,6 +1015,9 @@ int main() {
     testSoftKeyFooterAcrossScreens();
     testConfigurableToastTimeoutAndSpindleBlock();
     testDroAlwaysMatchesUltrafineDecimals();
+    testMainScreenEncoderLongPressModeToggle();
+    testMainScreenAxisSwapLongPressWorkZero();
+    testQuickSelectMenuTilesAndCyclicOrder();
 
     std::printf("Phase 5 host tests: %d run, %d failed\n", gTestsRun, gTestsFailed);
     return (gTestsFailed == 0) ? 0 : 1;

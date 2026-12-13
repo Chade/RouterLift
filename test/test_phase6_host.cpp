@@ -252,6 +252,7 @@ public:
     void drawHLine(int16_t, int16_t, int16_t) override {}
     void drawFrame(int16_t, int16_t, int16_t, int16_t) override {}
     void drawBox(int16_t, int16_t, int16_t, int16_t) override {}
+    void drawXbm(int16_t, int16_t, uint16_t, uint16_t, const uint8_t*) override {}
     void sendBuffer() override {}
 
     bool containsText(const std::string& needle) const {
@@ -393,8 +394,10 @@ void testUiEngineWifiSubmenuFlow() {
     };
 
     ui.render(0);
-    // TopMenu -> Settings (index 5)
+    // QuickMenu -> Menu/Settings tile (-1) -> TopMenu -> Settings (index 5)
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 10);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 13);
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 16);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 20);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
     ASSERT_EQ(ui.screen(), UiScreen::SettingsMenu);
@@ -426,11 +429,13 @@ void testUiEngineWifiSubmenuFlow() {
     ASSERT_EQ(ui.screen(), UiScreen::WifiMenu);
     ASSERT_EQ(wifi.resetCalls, 1);
 
-    // Back -> SettingsMenu -> TopMenu -> MainOperating
+    // Back -> SettingsMenu -> TopMenu -> QuickMenu -> hold MenuBack -> MainOperating
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 130);
     ASSERT_EQ(ui.screen(), UiScreen::SettingsMenu);
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 140);
     ASSERT_EQ(ui.screen(), UiScreen::TopMenu);
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 145);
+    ASSERT_EQ(ui.screen(), UiScreen::QuickMenu);
     send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 150);
     ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
 }
@@ -461,8 +466,10 @@ void testInputTestDiagnosticsMenu() {
 
     ui.render(0);
 
-    // TopMenu -> Input Test (index 6)
+    // QuickMenu -> Menu/Settings tile (-1) -> TopMenu -> Input Test (index 6)
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 10);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 13);
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 16);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 6, 0}, 20);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
     ASSERT_EQ(ui.screen(), UiScreen::InputTestMenu);
@@ -504,9 +511,11 @@ void testInputTestDiagnosticsMenu() {
     ASSERT_EQ(ui.screen(), UiScreen::InputTestMenu);
     ASSERT_TRUE(canvas.containsText("INPUT TEST"));
 
-    // Exit InputTestMenu -> TopMenu -> hold MenuBack -> MainOperating
+    // Exit InputTestMenu -> TopMenu -> QuickMenu -> hold MenuBack -> MainOperating
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 70);
     ASSERT_EQ(ui.screen(), UiScreen::TopMenu);
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 75);
+    ASSERT_EQ(ui.screen(), UiScreen::QuickMenu);
     send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 80);
     ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
 }
@@ -626,8 +635,10 @@ void testSetupWizardFirstBootAndResetFlow() {
     ASSERT_NEAR(lastApplied.lift.mmPerRev, expectedLiftMmRev, 1e-4f);
     ASSERT_FALSE(ui.startSetupWizardIfNeeded());
 
-    // Settings -> Reset Defaults (index 13 after adding Toast timeout) -> YES -> auto-launches SetupWizard
+    // QuickMenu -> Menu/Settings tile (-1) -> TopMenu -> Settings -> Reset Defaults (index 13) -> YES -> auto-launches SetupWizard
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 180);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 183);
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 186);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 190); // Settings
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 200);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 13, 0}, 210); // Reset Defaults
@@ -692,8 +703,10 @@ void testHomingResultToastsAndAxisSpecificAbsError() {
     ASSERT_FALSE(backend.isHomed(AxisId::Lift));
     ASSERT_TRUE(canvas.containsText("Lift homing failed"));
 
-    // Try switching Mode -> ABS -> "Lift not homed"
+    // Try switching Mode -> ABS via QuickMenu -> Menu/Settings tile -> TopMenu -> Mode: REL -> "Lift not homed"
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 30);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 33);
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 36);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 40); // Mode: REL
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 50);
     ASSERT_TRUE(canvas.containsText("Lift not homed"));

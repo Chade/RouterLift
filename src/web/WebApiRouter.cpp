@@ -137,7 +137,7 @@ std::string WebApiRouter::buildStatusJson() const {
     out += "\"fence\":{";
     out += "\"mach_mm\":" + jsonFloat(snap.fenceMachMm) + ",";
     out += "\"display_mm\":" + jsonFloat(snap.fenceDisplayMm) + ",";
-    out += "\"ref_mode\":" + jsonStringLiteral(snap.fenceRefMode == FenceRefMode::SpindleCenter ? "CTR" : "OD") + ",";
+    out += "\"ref_mode\":" + jsonStringLiteral(fenceRefModeToTag(snap.fenceRefMode)) + ",";
     out += "\"homed\":" + std::string(jsonBool(snap.fenceHomed)) + ",";
     out += "\"moving\":" + std::string(jsonBool(snap.fenceMoving)) + ",";
     out += "\"paused\":" + std::string(jsonBool(snap.fencePaused)) + ",";

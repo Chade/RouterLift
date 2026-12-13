@@ -89,6 +89,13 @@ void U8g2Display::drawBox(int16_t x, int16_t y, int16_t w, int16_t h) {
     }
 }
 
+void U8g2Display::drawXbm(int16_t x, int16_t y, uint16_t w, uint16_t h, const uint8_t* bits) {
+    if (ready_ && bits != nullptr && w > 0 && h > 0) {
+        u8g2_.setBitmapMode(1); // Transparent background so color 0/1 renders cleanly on filled tiles
+        u8g2_.drawXBM(x, y, w, h, bits);
+    }
+}
+
 void U8g2Display::sendBuffer() {
     if (ready_) {
         u8g2_.sendBuffer();

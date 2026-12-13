@@ -9,6 +9,8 @@ void CoordinateEngine::resetRuntimeState() {
     liftRefMode_ = LiftRefMode::TableReal;
     activeTool_.reset();
     fenceRefMode_ = FenceRefMode::SpindleCenter;
+    fenceBaseRefMode_ = FenceRefMode::SpindleCenter;
+    fenceWorkOffsetCenterMm_ = 0.0f;
 }
 
 float CoordinateEngine::liftMachToTable(float machMm) const {
@@ -66,6 +68,9 @@ float CoordinateEngine::fenceSpindleCenterToMach(float centerMm, const FenceConf
 
 float CoordinateEngine::fenceMachToDisplay(float machMm, const FenceConfig& fence) const {
     const float centerMm = fenceMachToSpindleCenter(machMm, fence);
+    if (fenceRefMode_ == FenceRefMode::WorkTemp) {
+        return centerMm - fenceWorkOffsetCenterMm_;
+    }
     if (fenceRefMode_ == FenceRefMode::ToolOuterDiameter && activeTool_.has_value()) {
         return centerMm + (activeTool_->diameterMm * 0.5f);
     }
@@ -74,7 +79,9 @@ float CoordinateEngine::fenceMachToDisplay(float machMm, const FenceConfig& fenc
 
 float CoordinateEngine::fenceDisplayToMach(float displayMm, const FenceConfig& fence) const {
     float centerMm = displayMm;
-    if (fenceRefMode_ == FenceRefMode::ToolOuterDiameter && activeTool_.has_value()) {
+    if (fenceRefMode_ == FenceRefMode::WorkTemp) {
+        centerMm += fenceWorkOffsetCenterMm_;
+    } else if (fenceRefMode_ == FenceRefMode::ToolOuterDiameter && activeTool_.has_value()) {
         centerMm -= (activeTool_->diameterMm * 0.5f);
     }
     return fenceSpindleCenterToMach(centerMm, fence);
@@ -83,7 +90,10 @@ float CoordinateEngine::fenceDisplayToMach(float displayMm, const FenceConfig& f
 void CoordinateEngine::selectTool(const std::optional<ToolEntry>& tool) {
     activeTool_ = tool;
     if (!activeTool_.has_value()) {
-        fenceRefMode_ = FenceRefMode::SpindleCenter;
+        fenceBaseRefMode_ = FenceRefMode::SpindleCenter;
+        if (fenceRefMode_ == FenceRefMode::ToolOuterDiameter) {
+            fenceRefMode_ = FenceRefMode::SpindleCenter;
+        }
     }
 }
 
@@ -91,19 +101,36 @@ bool CoordinateEngine::setFenceRefMode(FenceRefMode mode) {
     if (mode == FenceRefMode::ToolOuterDiameter && !activeTool_.has_value()) {
         return false;
     }
+    if (mode == FenceRefMode::SpindleCenter || mode == FenceRefMode::ToolOuterDiameter) {
+        fenceBaseRefMode_ = mode;
+    }
     fenceRefMode_ = mode;
     return true;
 }
 
 FenceRefMode CoordinateEngine::toggleFenceRefMode() {
     if (!activeTool_.has_value()) {
+        fenceBaseRefMode_ = FenceRefMode::SpindleCenter;
         fenceRefMode_ = FenceRefMode::SpindleCenter;
         return fenceRefMode_;
     }
-    fenceRefMode_ = (fenceRefMode_ == FenceRefMode::SpindleCenter)
-                        ? FenceRefMode::ToolOuterDiameter
-                        : FenceRefMode::SpindleCenter;
+    fenceBaseRefMode_ = (fenceBaseRefMode_ == FenceRefMode::SpindleCenter)
+                            ? FenceRefMode::ToolOuterDiameter
+                            : FenceRefMode::SpindleCenter;
+    fenceRefMode_ = fenceBaseRefMode_;
     return fenceRefMode_;
+}
+
+void CoordinateEngine::setFenceTempWorkZeroAtMach(float machMm, const FenceConfig& fence) {
+    fenceWorkOffsetCenterMm_ = fenceMachToSpindleCenter(machMm, fence);
+    fenceRefMode_ = FenceRefMode::WorkTemp;
+}
+
+void CoordinateEngine::recallFenceBaseRef() {
+    if (fenceBaseRefMode_ == FenceRefMode::ToolOuterDiameter && !activeTool_.has_value()) {
+        fenceBaseRefMode_ = FenceRefMode::SpindleCenter;
+    }
+    fenceRefMode_ = fenceBaseRefMode_;
 }
 
 float CoordinateEngine::machToDisplay(AxisId axis, float machMm, const FenceConfig& fence) const {

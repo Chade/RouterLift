@@ -37,6 +37,8 @@ void MotionController::update(const SafetyInputsSnapshot& safety) {
                 backend_.emergencyStopAll(false);
             }
             estopLatched_ = true;
+            liftControlMode_ = ControlMode::Relative;
+            fenceControlMode_ = ControlMode::Relative;
             pendingBacklash_.active = false;
             activeOperationIsSpindleBlocked_ = false;
             probingActive_ = false;
@@ -106,6 +108,14 @@ void MotionController::refreshStateLocked() {
     state_ = SystemState::Idle;
 }
 
+ControlMode& MotionController::activeControlModeLocked() {
+    return (activeAxis_ == AxisId::Lift) ? liftControlMode_ : fenceControlMode_;
+}
+
+ControlMode MotionController::activeControlModeLocked() const {
+    return (activeAxis_ == AxisId::Lift) ? liftControlMode_ : fenceControlMode_;
+}
+
 void MotionController::syncAbsTargetToActiveAxisLocked(const SystemConfig& cfg) {
     const float mach = backend_.getPositionMm(activeAxis_);
     absTargetDisplayMm_ = coords_.machToDisplay(activeAxis_, mach, cfg.fence);
@@ -130,6 +140,9 @@ void MotionController::setActiveAxis(AxisId axis) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (activeAxis_ != axis) {
         activeAxis_ = axis;
+        if (activeControlModeLocked() == ControlMode::Absolute && !backend_.isHomed(activeAxis_)) {
+            activeControlModeLocked() = ControlMode::Relative;
+        }
         syncAbsTargetToActiveAxisLocked(cfg);
     }
 }
@@ -138,6 +151,9 @@ AxisId MotionController::toggleActiveAxis() {
     const SystemConfig cfg = storage_.getConfig();
     std::lock_guard<std::mutex> lock(mutex_);
     activeAxis_ = (activeAxis_ == AxisId::Lift) ? AxisId::Fence : AxisId::Lift;
+    if (activeControlModeLocked() == ControlMode::Absolute && !backend_.isHomed(activeAxis_)) {
+        activeControlModeLocked() = ControlMode::Relative;
+    }
     syncAbsTargetToActiveAxisLocked(cfg);
     return activeAxis_;
 }
@@ -150,7 +166,7 @@ BlockReason MotionController::setControlMode(ControlMode mode) {
         lastNotice_ = "Home axis before Absolute mode";
         return BlockReason::AxisNotHomed;
     }
-    controlMode_ = mode;
+    activeControlModeLocked() = mode;
     if (mode == ControlMode::Absolute) {
         syncAbsTargetToActiveAxisLocked(cfg);
     }
@@ -161,20 +177,21 @@ BlockReason MotionController::setControlMode(ControlMode mode) {
 BlockReason MotionController::toggleControlMode(ControlMode* outMode) {
     const SystemConfig cfg = storage_.getConfig();
     std::lock_guard<std::mutex> lock(mutex_);
-    const ControlMode next = (controlMode_ == ControlMode::Relative)
+    ControlMode& axisMode = activeControlModeLocked();
+    const ControlMode next = (axisMode == ControlMode::Relative)
                                  ? ControlMode::Absolute
                                  : ControlMode::Relative;
     if (next == ControlMode::Absolute && !backend_.isHomed(activeAxis_)) {
         lastBlockReason_ = BlockReason::AxisNotHomed;
         lastNotice_ = "Home axis before Absolute mode";
-        if (outMode) *outMode = controlMode_;
+        if (outMode) *outMode = axisMode;
         return BlockReason::AxisNotHomed;
     }
-    controlMode_ = next;
+    axisMode = next;
     if (next == ControlMode::Absolute) {
         syncAbsTargetToActiveAxisLocked(cfg);
     }
-    if (outMode) *outMode = controlMode_;
+    if (outMode) *outMode = axisMode;
     lastBlockReason_ = BlockReason::None;
     return BlockReason::None;
 }
@@ -204,7 +221,7 @@ BlockReason MotionController::handleEncoderDelta(int32_t clicks) {
     const float stepMm = stepSizeForAccuracy(jogAccuracy_, cfg.ui);
     const float deltaMm = static_cast<float>(clicks) * stepMm;
 
-    if (controlMode_ == ControlMode::Relative) {
+    if (activeControlModeLocked() == ControlMode::Relative) {
         return jogRelativeLocked(activeAxis_, deltaMm, cfg);
     }
 
@@ -428,6 +445,35 @@ void MotionController::recallLiftRealZero() {
     }
 }
 
+void MotionController::setFenceTempWorkZeroHere() {
+    const SystemConfig cfg = storage_.getConfig();
+    std::lock_guard<std::mutex> lock(mutex_);
+    coords_.setFenceTempWorkZeroAtMach(backend_.getPositionMm(AxisId::Fence), cfg.fence);
+    if (activeAxis_ == AxisId::Fence) {
+        syncAbsTargetToActiveAxisLocked(cfg);
+    }
+}
+
+void MotionController::recallFenceBaseRef() {
+    const SystemConfig cfg = storage_.getConfig();
+    std::lock_guard<std::mutex> lock(mutex_);
+    coords_.recallFenceBaseRef();
+    if (activeAxis_ == AxisId::Fence) {
+        syncAbsTargetToActiveAxisLocked(cfg);
+    }
+}
+
+void MotionController::setActiveAxisWorkZeroHere() {
+    const SystemConfig cfg = storage_.getConfig();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (activeAxis_ == AxisId::Lift) {
+        coords_.setLiftTempWorkZeroAtMach(backend_.getPositionMm(AxisId::Lift));
+    } else {
+        coords_.setFenceTempWorkZeroAtMach(backend_.getPositionMm(AxisId::Fence), cfg.fence);
+    }
+    syncAbsTargetToActiveAxisLocked(cfg);
+}
+
 bool MotionController::selectToolById(uint32_t id) {
     const auto tool = storage_.findToolById(id);
     if (!tool.has_value()) {
@@ -542,7 +588,7 @@ SystemStatusSnapshot MotionController::snapshot() const {
     SystemStatusSnapshot snap;
     snap.state = state_;
     snap.activeAxis = activeAxis_;
-    snap.controlMode = controlMode_;
+    snap.controlMode = activeControlModeLocked();
     snap.jogAccuracy = jogAccuracy_;
     snap.activeStepMm = stepSizeForAccuracy(jogAccuracy_, cfg.ui);
 
