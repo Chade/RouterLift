@@ -542,6 +542,12 @@ std::vector<UiEngine::QuickTileItem> UiEngine::buildQuickMenuItems(uint32_t nowM
         }
     });
     items.push_back({
+        "Menu",
+        "Settings",
+        kIconSettings16.bytes,
+        [this]() { enterScreen(UiScreen::TopMenu, 0); }
+    });
+    items.push_back({
         "Zero",
         "RealZero",
         kIconZero16.bytes,
@@ -550,12 +556,6 @@ std::vector<UiEngine::QuickTileItem> UiEngine::buildQuickMenuItems(uint32_t nowM
             enterScreen(UiScreen::MainOperating, 0);
             showToast("Real Zero set", nowMs);
         }
-    });
-    items.push_back({
-        "Menu",
-        "Settings",
-        kIconSettings16.bytes,
-        [this]() { enterScreen(UiScreen::TopMenu, 0); }
     });
     return items;
 }

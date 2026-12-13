@@ -394,8 +394,8 @@ Main Screen (Live Control)
  └── [BTN_MENU_BACK] Quick Select Menu (4 cyclic icon tiles)
       ├── 0 (UL): Home Active Axis
       ├── 1 (UR): Auto Tool-Length Probe
-      ├── 2 (LR): Set Real Zero Here (Lift Table = 0)
-      └── 3 (LL): Settings -> Full List Menu
+      ├── 2 (LR): Settings -> Full List Menu
+      └── 3 (LL): Set Real Zero Here (Lift Table = 0)
            ├── 1. Switch Axis (Lift <-> Fence)
       ├── 2. Control Mode (Relative <-> Absolute)
       ├── 3. Presets (Active Axis Only)

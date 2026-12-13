@@ -394,9 +394,9 @@ void testUiEngineWifiSubmenuFlow() {
     };
 
     ui.render(0);
-    // QuickMenu -> Menu/Settings tile (-1) -> TopMenu -> Settings (index 5)
+    // QuickMenu -> Menu/Settings tile (2) -> TopMenu -> Settings (index 5)
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 10);
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 13);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 2, 0}, 13);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 16);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 20);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
@@ -466,9 +466,9 @@ void testInputTestDiagnosticsMenu() {
 
     ui.render(0);
 
-    // QuickMenu -> Menu/Settings tile (-1) -> TopMenu -> Input Test (index 6)
+    // QuickMenu -> Menu/Settings tile (2) -> TopMenu -> Input Test (index 6)
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 10);
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 13);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 2, 0}, 13);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 16);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 6, 0}, 20);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
@@ -635,9 +635,9 @@ void testSetupWizardFirstBootAndResetFlow() {
     ASSERT_NEAR(lastApplied.lift.mmPerRev, expectedLiftMmRev, 1e-4f);
     ASSERT_FALSE(ui.startSetupWizardIfNeeded());
 
-    // QuickMenu -> Menu/Settings tile (-1) -> TopMenu -> Settings -> Reset Defaults (index 13) -> YES -> auto-launches SetupWizard
+    // QuickMenu -> Menu/Settings tile (2) -> TopMenu -> Settings -> Reset Defaults (index 13) -> YES -> auto-launches SetupWizard
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 180);
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 183);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 2, 0}, 183);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 186);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 190); // Settings
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 200);
@@ -705,7 +705,7 @@ void testHomingResultToastsAndAxisSpecificAbsError() {
 
     // Try switching Mode -> ABS via QuickMenu -> Menu/Settings tile -> TopMenu -> Mode: REL -> "Lift not homed"
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 30);
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 33);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 2, 0}, 33);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 36);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 40); // Mode: REL
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 50);
