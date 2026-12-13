@@ -86,12 +86,12 @@ void printPinMap() {
                   p.liftStep, p.liftDir, p.liftEnable, p.liftEndstopMin, p.liftEndstopMax);
     Serial.printf("Fence : step=%d dir=%d en=%d min=%d max=%d\n",
                   p.fenceStep, p.fenceDir, p.fenceEnable, p.fenceEndstopMin, p.fenceEndstopMax);
-    Serial.printf("UI    : sda=%d scl=%d encA=%d encB=%d encSw=%d menu=%d swap=%d\n",
-                  p.oledSda, p.oledScl, p.encoderA, p.encoderB, p.encoderSw, p.btnMenuBack, p.btnAxisSwap);
+    Serial.printf("UI    : sda=%d scl=%d encA=%d encB=%d encSw=%d menu=%d swap=%d zero=%d\n",
+                  p.oledSda, p.oledScl, p.encoderA, p.encoderB, p.encoderSw, p.btnMenuBack, p.btnAxisSwap, p.btnZero);
     Serial.printf("Safety: estop=%d probe=%d spindle=%d\n",
                   p.estop, p.probe, p.spindleRun);
-    Serial.printf("LEDs  : menu=%d swap=%d status(G)=%d fault(R)=%d rgb=%d\n",
-                  p.ledMenuBack, p.ledAxisSwap, p.ledStatus, p.ledStatusFault, p.ledOnboardRgb);
+    Serial.printf("LEDs  : menu=%d swap=%d status(G)=%d fault(R)=%d zero=%d rgb=%d\n",
+                  p.ledMenuBack, p.ledAxisSwap, p.ledStatus, p.ledStatusFault, p.ledZero, p.ledOnboardRgb);
 }
 
 void printHwStatus() {
@@ -200,6 +200,7 @@ void applyLedDirectives(uint32_t nowMs) {
     gIndicators.setPattern(RouterLift::LedId::AxisSwap, dir.axisSwap);
     gIndicators.setPattern(RouterLift::LedId::Status, dir.status);
     gIndicators.setPattern(RouterLift::LedId::StatusFault, dir.statusFault);
+    gIndicators.setPattern(RouterLift::LedId::Zero, dir.zero);
     gIndicators.setRgbColor(dir.onboardRgb);
     gIndicators.update(nowMs);
 }
@@ -270,6 +271,7 @@ void handleSerialCommand(const std::string& cmd) {
         gIndicators.setPattern(RouterLift::LedId::AxisSwap, RouterLift::LedPattern::SlowBlink);
         gIndicators.setPattern(RouterLift::LedId::Status, RouterLift::LedPattern::FastBlink);
         gIndicators.setPattern(RouterLift::LedId::StatusFault, RouterLift::LedPattern::SolidOn);
+        gIndicators.setPattern(RouterLift::LedId::Zero, RouterLift::LedPattern::SlowBlink);
         gIndicators.update(millis());
         Serial.println("LED test patterns applied.");
     } else if (cmd.rfind("axis ", 0) == 0) {

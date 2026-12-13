@@ -13,7 +13,8 @@ enum class LedId : uint8_t {
     AxisSwap = 1,
     Status = 2,
     StatusFault = 3,
-    Count = 4
+    Zero = 4,
+    Count = 5
 };
 
 /// Non-blocking visual patterns for discrete indicator LEDs.

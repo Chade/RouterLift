@@ -42,6 +42,7 @@ struct UiLedDirective {
     LedPattern axisSwap = LedPattern::Off;
     LedPattern status = LedPattern::Pulse;
     LedPattern statusFault = LedPattern::Off;
+    LedPattern zero = LedPattern::Off;
     RgbColor onboardRgb {180, 100, 0};
 };
 

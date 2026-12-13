@@ -474,6 +474,9 @@ void UiEngine::handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot&
             } else if (ev.button == ButtonId::AxisSwap) {
                 const AxisId next = controller_.toggleActiveAxis();
                 showToast(std::string("Axis: ") + axisIdToString(next), nowMs);
+            } else if (ev.button == ButtonId::Zero) {
+                controller_.setActiveAxisWorkZeroHere();
+                showToast(std::string(axisIdToString(snap.activeAxis)) + " Work Zero", nowMs);
             }
             break;
         case InputEventType::ButtonLongPress:
@@ -489,9 +492,19 @@ void UiEngine::handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot&
                                   controlModeToString(mode),
                               nowMs);
                 }
-            } else if (ev.button == ButtonId::AxisSwap) {
-                controller_.setActiveAxisWorkZeroHere();
-                showToast(std::string(axisIdToString(snap.activeAxis)) + " Work Zero", nowMs);
+            } else if (ev.button == ButtonId::Zero) {
+                if (snap.activeAxis == AxisId::Lift) {
+                    if (!snap.liftRealZeroSet) {
+                        controller_.setLiftRealZeroHere();
+                        showToast("Real Zero set", nowMs);
+                    } else {
+                        controller_.recallLiftRealZero();
+                        showToast("Table Zero active", nowMs);
+                    }
+                } else {
+                    controller_.recallFenceBaseRef();
+                    showToast("Fence Ref active", nowMs);
+                }
             }
             break;
         default:
@@ -1347,6 +1360,11 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildInputTestItems(uint32_t) {
         items.push_back({std::string("Axis Btn:  ") + (snap.safety.btnAxisSwapPressed ? "HELD" : "open"), {}});
     }
     items.push_back({std::string("Enc Btn:   ") + (snap.safety.btnEncoderSwPressed ? "HELD" : "open"), {}});
+    if (cfg.pins.btnZero < 0) {
+        items.push_back({"Zero Btn:  N/A", {}});
+    } else {
+        items.push_back({std::string("Zero Btn:  ") + (snap.safety.btnZeroPressed ? "HELD" : "open"), {}});
+    }
     return items;
 }
 
@@ -1994,6 +2012,12 @@ UiLedDirective UiEngine::computeLedDirective(uint32_t nowMs) const {
 
     // Axis switch button LED (LED_AXIS_SWAP)
     dir.axisSwap = (snap.activeAxis == AxisId::Fence) ? LedPattern::SolidOn : LedPattern::Off;
+
+    // Zero button LED (LED_ZERO): SolidOn when temporary Work Zero is active for the currently selected axis
+    const bool activeWorkZero = (snap.activeAxis == AxisId::Lift)
+                                    ? (snap.liftRefMode == LiftRefMode::WorkTemp)
+                                    : (snap.fenceRefMode == FenceRefMode::WorkTemp);
+    dir.zero = activeWorkZero ? LedPattern::SolidOn : LedPattern::Off;
 
     // eStop Green LED (LED_STATUS)
     if (estopOrError) {

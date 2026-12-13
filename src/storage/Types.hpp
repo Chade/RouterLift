@@ -203,7 +203,7 @@ struct PinMapConfig {
     // Fence stepper & endstops
     int8_t fenceStep = 10;
     int8_t fenceDir = 11;
-    int8_t fenceEnable = 12;     // Set == liftEnable to share enable pin, or -1 to disable
+    int8_t fenceEnable = 6;      // Shared with liftEnable (GPIO6) to free GPIO12 for BTN_ZERO
     int8_t fenceEndstopMin = 17;
     int8_t fenceEndstopMax = PIN_UNASSIGNED; // Optional; e.g. 18 when fence.hasMaxEndstop == true
 
@@ -217,6 +217,7 @@ struct PinMapConfig {
     int8_t encoderSw = 7;
     int8_t btnMenuBack = 13;
     int8_t btnAxisSwap = 14;     // Optional (-1 to disable)
+    int8_t btnZero = 12;         // Dedicated Zero button (optional, -1 to disable)
 
     // Safety & probing inputs
     int8_t estop = 21;
@@ -228,6 +229,7 @@ struct PinMapConfig {
     int8_t ledAxisSwap = 42;
     int8_t ledStatus = 38;       // E-Stop Green status LED
     int8_t ledStatusFault = 47;  // E-Stop Red fault LED
+    int8_t ledZero = 3;          // Zero button LED (GPIO3)
     int8_t ledOnboardRgb = 48;
 
     // Stepper driver pin polarity & endstop debounce

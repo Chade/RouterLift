@@ -113,6 +113,7 @@ void validatePinMap(const SystemConfig& cfg, ValidationResult& res) {
         {"encoder_sw",        p.encoderSw,       true},
         {"btn_menu_back",     p.btnMenuBack,     true},
         {"btn_axis_swap",     p.btnAxisSwap,     false},
+        {"btn_zero",          p.btnZero,         false},
         {"estop",             p.estop,           true},
         {"probe",             p.probe,           true},
         {"spindle_run",       p.spindleRun,      true},
@@ -120,6 +121,7 @@ void validatePinMap(const SystemConfig& cfg, ValidationResult& res) {
         {"led_axis_swap",     p.ledAxisSwap,     false},
         {"led_status",        p.ledStatus,       false},
         {"led_status_fault",  p.ledStatusFault,  false},
+        {"led_zero",          p.ledZero,         false},
         {"led_onboard_rgb",   p.ledOnboardRgb,   false}
     };
 

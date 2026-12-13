@@ -246,6 +246,7 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
         cJSON_AddNumberToObject(pins, "encoder_sw", cfg.pins.encoderSw);
         cJSON_AddNumberToObject(pins, "btn_menu_back", cfg.pins.btnMenuBack);
         cJSON_AddNumberToObject(pins, "btn_axis_swap", cfg.pins.btnAxisSwap);
+        cJSON_AddNumberToObject(pins, "btn_zero", cfg.pins.btnZero);
         cJSON_AddNumberToObject(pins, "estop", cfg.pins.estop);
         cJSON_AddNumberToObject(pins, "probe", cfg.pins.probe);
         cJSON_AddNumberToObject(pins, "spindle_run", cfg.pins.spindleRun);
@@ -253,6 +254,7 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
         cJSON_AddNumberToObject(pins, "led_axis_swap", cfg.pins.ledAxisSwap);
         cJSON_AddNumberToObject(pins, "led_status", cfg.pins.ledStatus);
         cJSON_AddNumberToObject(pins, "led_status_fault", cfg.pins.ledStatusFault);
+        cJSON_AddNumberToObject(pins, "led_zero", cfg.pins.ledZero);
         cJSON_AddNumberToObject(pins, "led_onboard_rgb", cfg.pins.ledOnboardRgb);
         cJSON_AddBoolToObject(pins, "lift_step_inverse", cfg.pins.liftStepInverse);
         cJSON_AddBoolToObject(pins, "lift_dir_inverse", cfg.pins.liftDirInverse);
@@ -363,6 +365,7 @@ bool JsonCodec::deserializeConfig(const std::string& text,
         readInt8(pins, "encoder_sw", cfg.pins.encoderSw);
         readInt8(pins, "btn_menu_back", cfg.pins.btnMenuBack);
         readInt8(pins, "btn_axis_swap", cfg.pins.btnAxisSwap);
+        readInt8(pins, "btn_zero", cfg.pins.btnZero);
         readInt8(pins, "estop", cfg.pins.estop);
         readInt8(pins, "probe", cfg.pins.probe);
         readInt8(pins, "spindle_run", cfg.pins.spindleRun);
@@ -371,6 +374,7 @@ bool JsonCodec::deserializeConfig(const std::string& text,
         readInt8(pins, "led_spindle_warn", cfg.pins.ledStatus); // Legacy fallback
         readInt8(pins, "led_status", cfg.pins.ledStatus);
         readInt8(pins, "led_status_fault", cfg.pins.ledStatusFault);
+        readInt8(pins, "led_zero", cfg.pins.ledZero);
         readInt8(pins, "led_onboard_rgb", cfg.pins.ledOnboardRgb);
         readBool(pins, "lift_step_inverse", cfg.pins.liftStepInverse);
         readBool(pins, "lift_dir_inverse", cfg.pins.liftDirInverse);

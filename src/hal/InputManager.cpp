@@ -52,6 +52,11 @@ bool InputManager::begin(const SystemConfig& cfg) {
         btnAxisSwap_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
         btnAxisSwap_.reset(readPinActive(pins_.btnAxisSwap, true), nowMs);
     }
+    if (pins_.btnZero >= 0) {
+        pinMode(pins_.btnZero, INPUT_PULLUP);
+        btnZero_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
+        btnZero_.reset(readPinActive(pins_.btnZero, true), nowMs);
+    }
 
     // Emergency Stop (hardware ISR + debounced UI tracker)
     pinMode(pins_.estop, safetyCfg_.estopPullUp ? INPUT_PULLUP : INPUT_PULLDOWN);
@@ -99,6 +104,7 @@ bool InputManager::begin(const SystemConfig& cfg) {
     safetySnapshot_.spindleRunning = spindleInitial;
     safetySnapshot_.btnEncoderSwPressed = btnEncoderSw_.isPressed();
     safetySnapshot_.btnAxisSwapPressed = (pins_.btnAxisSwap >= 0) ? btnAxisSwap_.isPressed() : false;
+    safetySnapshot_.btnZeroPressed = (pins_.btnZero >= 0) ? btnZero_.isPressed() : false;
     initialized_ = true;
     return true;
 }
@@ -149,8 +155,12 @@ void InputManager::poll(uint32_t nowMs, std::vector<InputEvent>& outEvents) {
     if (pins_.btnAxisSwap >= 0) {
         btnAxisSwap_.update(readPinActive(pins_.btnAxisSwap, true), nowMs, outEvents);
     }
+    if (pins_.btnZero >= 0) {
+        btnZero_.update(readPinActive(pins_.btnZero, true), nowMs, outEvents);
+    }
     safetySnapshot_.btnEncoderSwPressed = btnEncoderSw_.isPressed();
     safetySnapshot_.btnAxisSwapPressed = (pins_.btnAxisSwap >= 0) ? btnAxisSwap_.isPressed() : false;
+    safetySnapshot_.btnZeroPressed = (pins_.btnZero >= 0) ? btnZero_.isPressed() : false;
 
     if (estopDebouncer_.update(readPinActive(pins_.estop, safetyCfg_.estopActiveLow), nowMs)) {
         safetySnapshot_.estopActive = estopDebouncer_.state();

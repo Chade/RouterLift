@@ -154,9 +154,9 @@ void testAxisHelpers() {
     ASSERT_FALSE(isZeroRelativeDistance(0.1f));
 
     PinMapConfig pins;
-    ASSERT_FALSE(usesSharedEnablePin(pins)); // 6 != 12
-    pins.fenceEnable = pins.liftEnable;
-    ASSERT_TRUE(usesSharedEnablePin(pins));
+    ASSERT_TRUE(usesSharedEnablePin(pins)); // Default shares GPIO6
+    pins.fenceEnable = 18;
+    ASSERT_FALSE(usesSharedEnablePin(pins)); // 6 != 18
     pins.liftEnable = PIN_UNASSIGNED;
     pins.fenceEnable = PIN_UNASSIGNED;
     ASSERT_FALSE(usesSharedEnablePin(pins));

@@ -25,7 +25,8 @@ bool IndicatorManager::begin(const SystemConfig& cfg) {
         cfg.pins.ledMenuBack,
         cfg.pins.ledAxisSwap,
         cfg.pins.ledStatus,
-        cfg.pins.ledStatusFault
+        cfg.pins.ledStatusFault,
+        cfg.pins.ledZero
     };
 
     for (size_t i = 0; i < channels_.size(); ++i) {

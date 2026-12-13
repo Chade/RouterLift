@@ -837,46 +837,87 @@ void testMainScreenEncoderLongPressModeToggle() {
     ASSERT_TRUE(h.canvas.hasSoftKeyText("StepSize", false));
 }
 
-void testMainScreenAxisSwapLongPressWorkZero() {
+void testMainScreenZeroButtonAndLed() {
     Harness h;
     h.backend.lift.homed = true;
     h.backend.fence.homed = true;
     h.backend.lift.posMm = -15.0f;
     h.backend.fence.posMm = 40.0f;
-    h.ctrl.setLiftRealZeroMach(0.0f);
     h.tick(100);
 
-    // 1. Long-press AxisSwap on Lift sets Lift Work Zero (axis stays Lift)
-    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 150);
+    // 1. AxisSwap long-press no longer sets Work Zero
+    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 110);
+    ASSERT_EQ(h.ctrl.snapshot().liftRefMode, LiftRefMode::TableReal);
+    ASSERT_EQ(h.ui.computeLedDirective(110).zero, LedPattern::Off);
+
+    // 2. Zero short press on Lift sets temporary Work Zero and turns LED_ZERO SolidOn
+    h.send({InputEventType::ButtonShortPress, ButtonId::Zero, 0, 0}, 120);
     ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Lift);
     ASSERT_EQ(h.ctrl.snapshot().liftRefMode, LiftRefMode::WorkTemp);
     ASSERT_NEAR(h.ctrl.snapshot().liftDisplayMm, 0.0f, 1e-4f);
     ASSERT_TRUE(h.canvas.containsText("+0.00 mm"));
     ASSERT_TRUE(h.canvas.containsText("WRK"));
     ASSERT_TRUE(h.canvas.containsText("Lift Work Zero"));
+    ASSERT_EQ(h.ui.computeLedDirective(120).zero, LedPattern::SolidOn);
 
-    // 2. Short-press AxisSwap switches to Fence; long-press AxisSwap sets Fence Work Zero
+    // 3. Zero long press on Lift when !liftRealZeroSet sets Real Zero (TBL) and turns LED_ZERO Off
+    ASSERT_FALSE(h.ctrl.snapshot().liftRealZeroSet);
+    h.send({InputEventType::ButtonLongPress, ButtonId::Zero, 0, 100}, 140);
+    ASSERT_TRUE(h.ctrl.snapshot().liftRealZeroSet);
+    ASSERT_EQ(h.ctrl.snapshot().liftRefMode, LiftRefMode::TableReal);
+    ASSERT_NEAR(h.ctrl.snapshot().liftDisplayMm, 0.0f, 1e-4f);
+    ASSERT_TRUE(h.canvas.containsText("TBL"));
+    ASSERT_TRUE(h.canvas.containsText("Real Zero set"));
+    ASSERT_EQ(h.ui.computeLedDirective(140).zero, LedPattern::Off);
+
+    // 4. Move Lift 5mm below Real Zero, set Work Zero (LED On), then long press Zero -> recalls Real Zero (-5.00 mm, LED Off)
+    h.backend.lift.posMm = -20.0f;
+    h.tick(160);
+    h.send({InputEventType::ButtonShortPress, ButtonId::Zero, 0, 0}, 170);
+    ASSERT_EQ(h.ctrl.snapshot().liftRefMode, LiftRefMode::WorkTemp);
+    ASSERT_NEAR(h.ctrl.snapshot().liftDisplayMm, 0.0f, 1e-4f);
+    ASSERT_EQ(h.ui.computeLedDirective(170).zero, LedPattern::SolidOn);
+
+    h.send({InputEventType::ButtonLongPress, ButtonId::Zero, 0, 100}, 180);
+    ASSERT_EQ(h.ctrl.snapshot().liftRefMode, LiftRefMode::TableReal);
+    ASSERT_NEAR(h.ctrl.snapshot().liftDisplayMm, -5.0f, 1e-4f);
+    ASSERT_TRUE(h.canvas.containsText("Table Zero active"));
+    ASSERT_EQ(h.ui.computeLedDirective(180).zero, LedPattern::Off);
+
+    // 5. Fence: short press Zero sets Fence Work Zero (LED On); AxisSwap follows active axis LED state;
+    //    long press Zero recalls Fence base ref (CTR, LED Off)
     h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 200);
     ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
-    ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::SpindleCenter);
+    ASSERT_EQ(h.ui.computeLedDirective(200).zero, LedPattern::Off);
 
-    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 250);
-    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
+    h.send({InputEventType::ButtonShortPress, ButtonId::Zero, 0, 0}, 220);
     ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::WorkTemp);
     ASSERT_NEAR(h.ctrl.snapshot().fenceDisplayMm, 0.0f, 1e-4f);
-    ASSERT_TRUE(h.canvas.containsText("+0.00 mm"));
-    ASSERT_TRUE(h.canvas.containsText("WRK"));
     ASSERT_TRUE(h.canvas.containsText("Fence Work Zero"));
+    ASSERT_EQ(h.ui.computeLedDirective(220).zero, LedPattern::SolidOn);
 
-    // 3. Long-press AxisSwap is ignored while moving
-    h.ctrl.recallFenceBaseRef();
+    // Swap back to Lift (at TableReal) -> LED Off; swap back to Fence (at WorkTemp) -> LED SolidOn
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 230);
+    ASSERT_EQ(h.ui.computeLedDirective(230).zero, LedPattern::Off);
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 240);
+    ASSERT_EQ(h.ui.computeLedDirective(240).zero, LedPattern::SolidOn);
+
+    // Long press Zero recalls Fence base ref and turns LED Off
+    h.send({InputEventType::ButtonLongPress, ButtonId::Zero, 0, 100}, 260);
+    ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::SpindleCenter);
+    ASSERT_TRUE(h.canvas.containsText("Fence Ref active"));
+    ASSERT_EQ(h.ui.computeLedDirective(260).zero, LedPattern::Off);
+
+    // 6. Both short and long press of Zero are ignored while moving
     ASSERT_EQ(h.ctrl.jogRelative(AxisId::Fence, 2.0f), BlockReason::None);
     h.tick(300);
     ASSERT_EQ(h.ctrl.snapshot().state, SystemState::Moving);
-    h.send({InputEventType::ButtonLongPress, ButtonId::AxisSwap, 0, 100}, 310);
+    h.send({InputEventType::ButtonShortPress, ButtonId::Zero, 0, 0}, 310);
+    h.send({InputEventType::ButtonLongPress, ButtonId::Zero, 0, 100}, 320);
     ASSERT_EQ(h.ctrl.snapshot().fenceRefMode, FenceRefMode::SpindleCenter);
+    ASSERT_EQ(h.ui.computeLedDirective(320).zero, LedPattern::Off);
     h.ctrl.abortMotion();
-    h.tick(320);
+    h.tick(330);
 }
 
 void testQuickSelectMenuTilesAndCyclicOrder() {
@@ -1035,7 +1076,7 @@ int main() {
     testConfigurableToastTimeoutAndSpindleBlock();
     testDroAlwaysMatchesUltrafineDecimals();
     testMainScreenEncoderLongPressModeToggle();
-    testMainScreenAxisSwapLongPressWorkZero();
+    testMainScreenZeroButtonAndLed();
     testQuickSelectMenuTilesAndCyclicOrder();
 
     std::printf("Phase 5 host tests: %d run, %d failed\n", gTestsRun, gTestsFailed);

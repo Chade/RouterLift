@@ -58,6 +58,7 @@ private:
     ButtonGestureTracker btnEncoderSw_ {ButtonId::EncoderSw, 20, 700, false};
     ButtonGestureTracker btnMenuBack_ {ButtonId::MenuBack, 20, 700, true};
     ButtonGestureTracker btnAxisSwap_ {ButtonId::AxisSwap, 20, 700, false};
+    ButtonGestureTracker btnZero_ {ButtonId::Zero, 20, 700, false};
 
     DebouncedInput estopDebouncer_ {15};
     DebouncedInput spindleDebouncer_ {50};

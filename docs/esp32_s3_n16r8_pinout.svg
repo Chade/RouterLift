@@ -99,8 +99,8 @@
 <rect x="34" y="341" width="450" height="28" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
 <rect x="412" y="345" width="68" height="20" rx="4" fill="#090d16" stroke="#f59e0b" stroke-width="1"/>
 <text x="446" y="359" text-anchor="middle" fill="#fef3c7" class="mono" font-size="11" font-weight="700">GPIO6</text>
-<text x="44" y="359" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_EN</text>
-<text x="404" y="359" text-anchor="end" fill="#cbd5e1" font-size="11">Lift EN (or shared EN)</text>
+<text x="44" y="359" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_EN / FENCE_EN</text>
+<text x="404" y="359" text-anchor="end" fill="#cbd5e1" font-size="11">Shared stepper EN pin</text>
 <line x1="484" y1="390" x2="605" y2="390" stroke="#22c55e" stroke-width="2"/>
 <circle cx="612" cy="390" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="626" y="394" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">7</text>
@@ -155,15 +155,15 @@
 <text x="446" y="569" text-anchor="middle" fill="#f3e8ff" class="mono" font-size="11" font-weight="700">GPIO8</text>
 <text x="44" y="569" fill="#f3e8ff" class="mono" font-size="12.5" font-weight="700">OLED_SDA</text>
 <text x="404" y="569" text-anchor="end" fill="#cbd5e1" font-size="11">I2C Data (128x64 OLED)</text>
-<line x1="484" y1="600" x2="605" y2="600" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<line x1="484" y1="600" x2="605" y2="600" stroke="#ec4899" stroke-width="2"/>
 <circle cx="612" cy="600" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="626" y="604" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">3</text>
 <text x="594" y="596" text-anchor="end" fill="#64748b" class="mono" font-size="10">13</text>
-<rect x="34" y="586" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
-<rect x="412" y="590" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
-<text x="446" y="604" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO3</text>
-<text x="44" y="604" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">CAUTION (Strapping)</text>
-<text x="404" y="604" text-anchor="end" fill="#cbd5e1" font-size="11">JTAG strap — unassigned</text>
+<rect x="34" y="586" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
+<rect x="412" y="590" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
+<text x="446" y="604" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO3</text>
+<text x="44" y="604" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_ZERO</text>
+<text x="404" y="604" text-anchor="end" fill="#cbd5e1" font-size="11">Zero button LED (opt.)</text>
 <line x1="484" y1="635" x2="605" y2="635" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
 <circle cx="612" cy="635" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="626" y="639" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">46</text>
@@ -200,15 +200,15 @@
 <text x="446" y="744" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO11</text>
 <text x="44" y="744" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">FENCE_DIR</text>
 <text x="404" y="744" text-anchor="end" fill="#cbd5e1" font-size="11">Fence stepper DIR signal</text>
-<line x1="484" y1="775" x2="605" y2="775" stroke="#38bdf8" stroke-width="2"/>
+<line x1="484" y1="775" x2="605" y2="775" stroke="#22c55e" stroke-width="2"/>
 <circle cx="612" cy="775" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="626" y="779" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">12</text>
 <text x="594" y="771" text-anchor="end" fill="#64748b" class="mono" font-size="10">18</text>
-<rect x="34" y="761" width="450" height="28" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.6"/>
-<rect x="412" y="765" width="68" height="20" rx="4" fill="#090d16" stroke="#38bdf8" stroke-width="1"/>
-<text x="446" y="779" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO12</text>
-<text x="44" y="779" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">FENCE_EN</text>
-<text x="404" y="779" text-anchor="end" fill="#cbd5e1" font-size="11">Fence EN (opt./shared)</text>
+<rect x="34" y="761" width="450" height="28" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.6"/>
+<rect x="412" y="765" width="68" height="20" rx="4" fill="#090d16" stroke="#22c55e" stroke-width="1"/>
+<text x="446" y="779" text-anchor="middle" fill="#dcfce7" class="mono" font-size="11" font-weight="700">GPIO12</text>
+<text x="44" y="779" fill="#dcfce7" class="mono" font-size="12.5" font-weight="700">BTN_ZERO</text>
+<text x="404" y="779" text-anchor="end" fill="#cbd5e1" font-size="11">Zero button (opt.)</text>
 <line x1="484" y1="810" x2="605" y2="810" stroke="#22c55e" stroke-width="2"/>
 <circle cx="612" cy="810" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
 <text x="626" y="814" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">13</text>

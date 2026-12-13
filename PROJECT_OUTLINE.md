@@ -69,6 +69,8 @@ The project builds on an existing project skeleton (`RouterLift.ino`, `sketch.ya
     - **Pulse** during the hold-to-exit countdown from the top menu.
   - `LED_AXIS_SWAP` (optional dedicated Axis Switch illuminated pushbutton):
     - Reflects the currently active axis (**Off** = Lift active, **Solid On** = Fence active).
+  - `LED_ZERO` (optional dedicated Zero illuminated pushbutton, default `GPIO3`):
+    - Reflects whether temporary Work Zero (`WRK`) is active for the currently selected axis (**Solid On** = Work Zero active, **Off** = Real Zero / base reference active).
 - **Dual-LED E-Stop & Status Indicators (Optional / Configurable):**
   - `LED_STATUS` (**E-Stop Green LED**): **Pulse** = Idle, not homed yet; **Fast Blink** = Moving / Homing / Probing; **Solid On** = Idle (both homed) or Paused; **Off** = Not ready to move (E-Stop latched, Error, or Spindle interlock).
   - `LED_STATUS_FAULT` (**E-Stop Red LED**): **Pulse** = E-Stop latched / Error; **Fast Blink** = Spindle interlock active or blocked; **Solid On** = Paused; **Off** = Ready / moving normally.
@@ -86,9 +88,9 @@ All pins below are runtime-configurable via `/config.json` (`"pins"` section); `
 
 | Signal Group | Logical Signal | Direction | Active State / Config | Default GPIO (N16R8) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Lift Stepper** | `LIFT_STEP`, `LIFT_DIR`, `LIFT_EN` (opt.) | Output | Managed by `MCPWM::Driver` (`PinConfig`) | `GPIO4`, `GPIO5`, `GPIO6` |
+| **Lift Stepper** | `LIFT_STEP`, `LIFT_DIR`, `LIFT_EN` (opt.) | Output | Managed by `MCPWM::Driver` (`PinConfig`, shared EN with Fence) | `GPIO4`, `GPIO5`, `GPIO6` |
 | **Lift Endstops** | `LIFT_ENDSTOP_MIN`, `LIFT_ENDSTOP_MAX` | Input | `EndstopConfig` (NC to GND, `pull_up=true`, `active_low=false`) | `GPIO15`, `GPIO16` |
-| **Fence Stepper** | `FENCE_STEP`, `FENCE_DIR`, `FENCE_EN` (opt./shared) | Output | Managed by `MCPWM::Driver` (`PinConfig`) | `GPIO10`, `GPIO11`, `GPIO12` |
+| **Fence Stepper** | `FENCE_STEP`, `FENCE_DIR`, `FENCE_EN` (opt./shared) | Output | Shared `GPIO6` with `LIFT_EN` (frees `GPIO12`) | `GPIO10`, `GPIO11`, `GPIO6` |
 | **Fence Endstops** | `FENCE_ENDSTOP_MIN`, `FENCE_ENDSTOP_MAX` (opt.) | Input | `EndstopConfig` (NC to GND, `pull_up=true`, `active_low=false`) | `GPIO17`, `-1` (`GPIO18` spare) |
 | **Rotary Encoder** | `ENC_A`, `ENC_B` | Input | Quadrature, pull-up | `GPIO1`, `GPIO2` |
 | **Encoder Button** | `ENC_SW` | Input | Active-low, debounced | `GPIO7` |
@@ -96,6 +98,8 @@ All pins below are runtime-configurable via `/config.json` (`"pins"` section); `
 | **Menu Button LED** | `LED_MENU_BACK` | Output | Configurable polarity / PWM | `GPIO41` |
 | **Axis Switch (Optional)** | `BTN_AXIS_SWAP` | Input | Active-low, debounced (`-1` to disable) | `GPIO14` |
 | **Axis Button LED (Opt.)** | `LED_AXIS_SWAP` | Output | Configurable polarity / PWM | `GPIO42` |
+| **Zero Button (Optional)** | `BTN_ZERO` | Input | Active-low, debounced (`-1` to disable) | `GPIO12` |
+| **Zero Button LED (Opt.)** | `LED_ZERO` | Output | Configurable polarity / PWM | `GPIO3` |
 | **E-Stop Green LED (Opt.)** | `LED_STATUS` | Output | Configurable polarity / PWM | `GPIO38` |
 | **E-Stop Red LED (Opt.)** | `LED_STATUS_FAULT` | Output | Configurable polarity / PWM | `GPIO47` |
 | **Onboard RGB LED (Opt.)** | `LED_ONBOARD_RGB` | Output | WS2812 (`GPIO48` on N16R8 DevKitC-1) | `GPIO48` |
@@ -112,16 +116,16 @@ Complete reference of all **45 physical ESP32-S3 GPIOs** (`GPIO0`–`GPIO21` and
 | `GPIO0` | **Caution (Strapping)** | Boot mode strapping + onboard `BOOT` button; avoid pulling LOW at reset | `Reserved (Boot)` |
 | `GPIO1` | **Safe GP** | `ADC1_CH0`, Touch, RTC GPIO | `ENC_A` |
 | `GPIO2` | **Safe GP** | `ADC1_CH1`, Touch, RTC GPIO | `ENC_B` |
-| `GPIO3` | **Caution (Strapping)** | JTAG source strapping, `ADC1_CH2`, RTC GPIO; usable if not strongly pulled at boot | `Unassigned (Caution)` |
+| `GPIO3` | **Caution (Strapping)** | JTAG source strapping, `ADC1_CH2`, RTC GPIO; usable if not strongly pulled at boot | `LED_ZERO` |
 | `GPIO4` | **Safe GP** | `ADC1_CH3`, Touch, RTC GPIO | `LIFT_STEP` |
 | `GPIO5` | **Safe GP** | `ADC1_CH4`, Touch, RTC GPIO | `LIFT_DIR` |
-| `GPIO6` | **Safe GP** | `ADC1_CH5`, Touch, RTC GPIO | `LIFT_EN` |
+| `GPIO6` | **Safe GP** | `ADC1_CH5`, Touch, RTC GPIO | `LIFT_EN` + `FENCE_EN` (shared) |
 | `GPIO7` | **Safe GP** | `ADC1_CH6`, Touch, RTC GPIO | `ENC_SW` |
 | `GPIO8` | **Safe GP** | `ADC1_CH7`, Touch, RTC GPIO (common I²C `SDA`) | `OLED_SDA` |
 | `GPIO9` | **Safe GP** | `ADC1_CH8`, Touch, RTC GPIO (common I²C `SCL`) | `OLED_SCL` |
 | `GPIO10` | **Safe GP** | `ADC1_CH9`, SPI2 `CS` (`FSPICS0`), RTC GPIO | `FENCE_STEP` |
 | `GPIO11` | **Safe GP** | `ADC2_CH0` *(avoid ADC2 when Wi-Fi active)*, SPI2 `MOSI`, RTC GPIO | `FENCE_DIR` |
-| `GPIO12` | **Safe GP** | `ADC2_CH1` *(avoid ADC2 when Wi-Fi active)*, SPI2 `CLK`, RTC GPIO | `FENCE_EN` |
+| `GPIO12` | **Safe GP** | `ADC2_CH1` *(avoid ADC2 when Wi-Fi active)*, SPI2 `CLK`, RTC GPIO | `BTN_ZERO` |
 | `GPIO13` | **Safe GP** | `ADC2_CH2` *(avoid ADC2 when Wi-Fi active)*, SPI2 `MISO`, RTC GPIO | `BTN_MENU_BACK` |
 | `GPIO14` | **Safe GP** | `ADC2_CH3` *(avoid ADC2 when Wi-Fi active)*, RTC GPIO | `BTN_AXIS_SWAP` |
 | `GPIO15` | **Safe GP** | `ADC2_CH4`, RTC GPIO (optional 32 kHz `XTAL_32K_P`) | `LIFT_ENDSTOP_MIN` |
@@ -176,6 +180,7 @@ All mechanical switches and buttons use internal **`INPUT_PULLUP`** resistors en
 | **`ENC_SW`** | `GPIO7` | **NO** pushbutton | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO7`** and **`GND`** |
 | **`BTN_MENU_BACK`** | `GPIO13` | **NO** pushbutton | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO13`** and **`GND`** |
 | **`BTN_AXIS_SWAP`** | `GPIO14` | **NO** pushbutton *(optional)* | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO14`** and **`GND`** |
+| **`BTN_ZERO`** | `GPIO12` | **NO** pushbutton *(optional)* | `INPUT_PULLUP` | `LOW` (pressed) | Wire switch between **`GPIO12`** and **`GND`** |
 | **`OLED_SDA` / `OLED_SCL`** | `GPIO8`, `GPIO9` | SSD1309 I²C OLED | I²C pull-ups | — | `VCC` → **`+3.3V`**, `GND` → **`GND`**, `SDA` → **`GPIO8`**, `SCL` → **`GPIO9`** |
 
 #### Polarity & Pull-Mode Configuration Matrix (`/config.json` & Web UI)
@@ -466,7 +471,7 @@ Main Screen (Live Control)
     "lift_endstop_max": 16,
     "fence_step": 10,
     "fence_dir": 11,
-    "fence_enable": 12,
+    "fence_enable": 6,
     "fence_endstop_min": 17,
     "fence_endstop_max": -1,
     "oled_sda": 8,
@@ -476,6 +481,7 @@ Main Screen (Live Control)
     "encoder_sw": 7,
     "btn_menu_back": 13,
     "btn_axis_swap": 14,
+    "btn_zero": 12,
     "estop": 21,
     "probe": 39,
     "spindle_run": 40,
@@ -483,6 +489,7 @@ Main Screen (Live Control)
     "led_axis_swap": 42,
     "led_status": 38,
     "led_status_fault": 47,
+    "led_zero": 3,
     "led_onboard_rgb": 48,
     "lift_endstop_active_low": false,
     "lift_endstop_pull_up": true,

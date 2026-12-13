@@ -9,7 +9,8 @@ namespace RouterLift {
 enum class ButtonId : uint8_t {
     EncoderSw = 0,
     MenuBack = 1,
-    AxisSwap = 2
+    AxisSwap = 2,
+    Zero = 3
 };
 
 /// Logical events emitted by InputManager for UI and Safety consumers.
@@ -42,6 +43,7 @@ struct SafetyInputsSnapshot {
     bool spindleRunning = false;
     bool btnAxisSwapPressed = false;
     bool btnEncoderSwPressed = false;
+    bool btnZeroPressed = false;
 };
 
 /// Settling-based digital input debouncer.
