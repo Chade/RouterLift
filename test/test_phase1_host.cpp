@@ -229,6 +229,22 @@ void testConfigValidationAndSanitization() {
         ASSERT_TRUE(bad.lift.minMm < bad.lift.maxMm);
     }
 
+    // Reject out-of-range ui.toastDurationMs and clamp during sanitize
+    {
+        SystemConfig bad = cfg;
+        bad.ui.toastDurationMs = 50;
+        ASSERT_FALSE(validateConfig(bad).ok);
+        sanitizeConfig(bad);
+        ASSERT_TRUE(validateConfig(bad).ok);
+        ASSERT_EQ(bad.ui.toastDurationMs, 200u);
+
+        bad.ui.toastDurationMs = 50000;
+        ASSERT_FALSE(validateConfig(bad).ok);
+        sanitizeConfig(bad);
+        ASSERT_TRUE(validateConfig(bad).ok);
+        ASSERT_EQ(bad.ui.toastDurationMs, 10000u);
+    }
+
     // Reject fineStep > coarseStep and ultrafineStep > fineStep
     {
         SystemConfig bad = cfg;

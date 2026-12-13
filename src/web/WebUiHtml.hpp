@@ -301,6 +301,7 @@ async function refreshStatus(){
 const CFG_SECTIONS = [
   {title:'UI & Steps', open:true, path:['ui'], fields:[
     ['menu_exit_hold_ms','Menu Exit Hold (ms)','int'],
+    ['toast_duration_ms','Toast Timeout (ms)','int'],
     ['coarse_step_mm','Coarse Step (mm)','float'],
     ['fine_step_mm','Fine Step (mm)','float'],
     ['ultrafine_step_mm','Ultrafine Step (mm)','float']

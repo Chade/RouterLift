@@ -1,6 +1,7 @@
 #include "UiEngine.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace RouterLift {
@@ -17,6 +18,21 @@ std::string formatSignedMm(float val, int decimals = 1) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%+.*f mm", decimals, static_cast<double>(val));
     return std::string(buf);
+}
+
+int decimalsForStep(float stepMm) {
+    if (!std::isfinite(stepMm) || stepMm <= 0.0f) {
+        return 2;
+    }
+    double scale = 10.0;
+    for (int d = 1; d <= 3; ++d, scale *= 10.0) {
+        const double scaled = static_cast<double>(stepMm) * scale;
+        const double nearest = std::round(scaled);
+        if (nearest >= 1.0 && std::fabs(scaled - nearest) < 1e-3) {
+            return d;
+        }
+    }
+    return 3;
 }
 
 constexpr uint32_t kWizardStepsPerRevChoices[] = {100U, 200U, 400U};
@@ -85,13 +101,27 @@ void UiEngine::enterScreen(UiScreen next, size_t selected) {
     holdProgressPct_ = 0;
 }
 
-void UiEngine::showToast(const std::string& msg, uint32_t nowMs, bool isSpindleBlock) {
+void UiEngine::showToast(const std::string& msg, uint32_t nowMs, uint32_t durationMs) {
+    const uint32_t effectiveMs = (durationMs > 0U)
+                                     ? durationMs
+                                     : storage_.getConfig().ui.toastDurationMs;
     toastText_ = msg;
-    toastExpireMs_ = nowMs + 2000U;
-    if (isSpindleBlock) {
-        hasSpindleBlock_ = true;
-        lastSpindleBlockMs_ = nowMs;
+    toastExpireMs_ = nowMs + effectiveMs;
+}
+
+void UiEngine::recordSpindleBlock(uint32_t nowMs) {
+    hasSpindleBlock_ = true;
+    lastSpindleBlockMs_ = nowMs;
+}
+
+void UiEngine::notifyBlockReason(BlockReason reason, uint32_t nowMs) {
+    if (reason == BlockReason::None) {
+        return;
     }
+    if (reason == BlockReason::SpindleRunning) {
+        recordSpindleBlock(nowMs);
+    }
+    showToast(blockReasonToString(reason), nowMs);
 }
 
 void UiEngine::openNumberEditor(const std::string& title,
@@ -153,14 +183,64 @@ UiScreen UiEngine::parentScreenFor(UiScreen s) const {
     }
 }
 
+uint16_t UiEngine::softKeyBarHeight() const {
+    return static_cast<uint16_t>(canvas_.lineHeight(FontSize::Small) + 4);
+}
+
 size_t UiEngine::visibleListRows() const {
     const uint16_t headerH = canvas_.lineHeight(FontSize::Small) + 3;
-    const uint16_t footerH = canvas_.lineHeight(FontSize::Small) + 2;
+    const uint16_t footerH = softKeyBarHeight() + 1;
     const uint16_t rowH = canvas_.lineHeight(FontSize::Small) + 1;
     const uint16_t usableH = (canvas_.height() > headerH + footerH)
                                  ? (canvas_.height() - headerH - footerH)
                                  : rowH;
     return std::max<size_t>(1, usableH / rowH);
+}
+
+void UiEngine::renderSoftKeys(const char* leftLabel,
+                              const char* rightLabel,
+                              bool leftInverted,
+                              bool rightInverted) {
+    const uint16_t w = canvas_.width();
+    const uint16_t h = canvas_.height();
+    const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
+    const int16_t barH = static_cast<int16_t>(softKeyBarHeight());
+    const int16_t barY = static_cast<int16_t>(h > static_cast<uint16_t>(barH) ? h - barH : 0);
+
+    constexpr int16_t kGap = 2;
+    const int16_t leftW = static_cast<int16_t>(w > kGap ? (w - kGap) / 2 : w / 2);
+    const int16_t rightX = static_cast<int16_t>(leftW + kGap);
+    const int16_t rightW = static_cast<int16_t>(w > static_cast<uint16_t>(rightX) ? w - rightX : 0);
+
+    canvas_.setDrawColor(0);
+    canvas_.drawBox(0, barY, static_cast<int16_t>(w), barH);
+    canvas_.setDrawColor(1);
+
+    auto drawKey = [&](int16_t x, int16_t bw, const char* label, bool inverted) {
+        if (bw <= 0) {
+            return;
+        }
+        if (inverted) {
+            canvas_.setDrawColor(1);
+            canvas_.drawBox(x, barY, bw, barH);
+            canvas_.setDrawColor(0);
+        } else {
+            canvas_.setDrawColor(1);
+            canvas_.drawFrame(x, barY, bw, barH);
+        }
+        if (label && label[0] != '\0') {
+            const uint16_t tw = canvas_.textWidth(FontSize::Small, label);
+            const int16_t tx = static_cast<int16_t>(
+                x + (bw > static_cast<int16_t>(tw) ? (bw - static_cast<int16_t>(tw)) / 2 : 1));
+            const int16_t ty = static_cast<int16_t>(
+                barY + (barH > static_cast<int16_t>(smallH) ? (barH - static_cast<int16_t>(smallH)) / 2 : 1));
+            canvas_.drawText(tx, ty, FontSize::Small, label);
+        }
+        canvas_.setDrawColor(1);
+    };
+
+    drawKey(0, leftW, leftLabel, leftInverted);
+    drawKey(rightX, rightW, rightLabel, rightInverted);
 }
 
 void UiEngine::adjustScroll(size_t itemCount, size_t visibleRows) {
@@ -195,7 +275,7 @@ void UiEngine::handleEvent(const InputEvent& ev, uint32_t nowMs) {
         if (ev.type == InputEventType::ButtonShortPress && ev.button == ButtonId::EncoderSw) {
             const BlockReason reason = controller_.acknowledgeEstopClear(false);
             if (reason != BlockReason::None) {
-                showToast(blockReasonToString(reason), nowMs);
+                notifyBlockReason(reason, nowMs);
             } else {
                 showToast("E-Stop cleared", nowMs);
             }
@@ -270,7 +350,7 @@ void UiEngine::handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot&
         case InputEventType::EncoderDelta: {
             const BlockReason reason = controller_.handleEncoderDelta(ev.value);
             if (reason != BlockReason::None) {
-                showToast(blockReasonToString(reason), nowMs, reason == BlockReason::SpindleRunning);
+                notifyBlockReason(reason, nowMs);
             }
             break;
         }
@@ -282,7 +362,7 @@ void UiEngine::handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot&
                 } else {
                     const BlockReason reason = controller_.executeAbsoluteTarget();
                     if (reason != BlockReason::None) {
-                        showToast(blockReasonToString(reason), nowMs, reason == BlockReason::SpindleRunning);
+                        notifyBlockReason(reason, nowMs);
                     }
                 }
             } else if (ev.button == ButtonId::MenuBack) {
@@ -428,7 +508,7 @@ void UiEngine::handleRecalibratePromptEvent(const InputEvent& ev, uint32_t nowMs
                 const BlockReason r = probe_.requestProbe();
                 if (r != BlockReason::None) {
                     enterScreen(UiScreen::MainOperating, 0);
-                    showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                    notifyBlockReason(r, nowMs);
                 } else {
                     openConfirmDialog(
                         "Auto-Probe",
@@ -438,8 +518,7 @@ void UiEngine::handleRecalibratePromptEvent(const InputEvent& ev, uint32_t nowMs
                         [this, nowMs]() {
                             const BlockReason startRes = probe_.confirmAndStart();
                             if (startRes != BlockReason::None) {
-                                showToast(blockReasonToString(startRes), nowMs,
-                                          startRes == BlockReason::SpindleRunning);
+                                notifyBlockReason(startRes, nowMs);
                             }
                         },
                         [this]() { probe_.cancelPendingConfirm(); });
@@ -483,7 +562,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildTopMenuItems(uint32_t nowMs
             if (r == BlockReason::AxisNotHomed) {
                 showToast(std::string(axisIdToString(snap.activeAxis)) + " not homed", nowMs);
             } else if (r != BlockReason::None) {
-                showToast(blockReasonToString(r), nowMs);
+                notifyBlockReason(r, nowMs);
             } else {
                 showToast(std::string("Mode -> ") + controlModeToString(mode), nowMs);
             }
@@ -525,7 +604,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildPresetsMenuItems(uint32_t n
             [this, axis, name, nowMs]() {
                 const BlockReason r = controller_.recallPreset(axis, name);
                 if (r != BlockReason::None) {
-                    showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                    notifyBlockReason(r, nowMs);
                 } else {
                     enterScreen(UiScreen::MainOperating, 0);
                 }
@@ -586,7 +665,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildZeroMenuItems(uint32_t nowM
         [this, nowMs]() {
             const BlockReason r = homing_.startHomeAxis(AxisId::Lift);
             if (r != BlockReason::None) {
-                showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                notifyBlockReason(r, nowMs);
             } else {
                 enterScreen(UiScreen::MainOperating, 0);
             }
@@ -597,7 +676,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildZeroMenuItems(uint32_t nowM
         [this, nowMs]() {
             const BlockReason r = homing_.startHomeAxis(AxisId::Fence);
             if (r != BlockReason::None) {
-                showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                notifyBlockReason(r, nowMs);
             } else {
                 enterScreen(UiScreen::MainOperating, 0);
             }
@@ -608,7 +687,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildZeroMenuItems(uint32_t nowM
         [this, nowMs]() {
             const BlockReason r = homing_.startHomeBoth();
             if (r != BlockReason::None) {
-                showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                notifyBlockReason(r, nowMs);
             } else {
                 enterScreen(UiScreen::MainOperating, 0);
             }
@@ -619,7 +698,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildZeroMenuItems(uint32_t nowM
         [this, nowMs]() {
             const BlockReason r = probe_.requestProbe();
             if (r != BlockReason::None) {
-                showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                notifyBlockReason(r, nowMs);
                 return;
             }
             openConfirmDialog(
@@ -630,7 +709,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildZeroMenuItems(uint32_t nowM
                 [this, nowMs]() {
                     const BlockReason sr = probe_.confirmAndStart();
                     if (sr != BlockReason::None) {
-                        showToast(blockReasonToString(sr), nowMs, sr == BlockReason::SpindleRunning);
+                        notifyBlockReason(sr, nowMs);
                     } else {
                         enterScreen(UiScreen::MainOperating, 0);
                     }
@@ -690,7 +769,7 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildToolsMenuItems(uint32_t now
         [this, nowMs]() {
             const BlockReason r = controller_.goToToolChangePosition();
             if (r != BlockReason::None) {
-                showToast(blockReasonToString(r), nowMs, r == BlockReason::SpindleRunning);
+                notifyBlockReason(r, nowMs);
             } else {
                 enterScreen(UiScreen::MainOperating, 0);
             }
@@ -828,9 +907,32 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildSettingsMenuItems(uint32_t 
                     std::max(0.01f, cfg.ui.ultrafineStepMm), cfg.ui.coarseStepMm,
                     [](SystemConfig& c, float v) { c.ui.fineStepMm = v; });
 
-    addFloatSetting("Ultrafine: " + formatFloat(cfg.ui.ultrafineStepMm, 2) + "mm",
+    addFloatSetting("Ultrafine: " + formatFloat(cfg.ui.ultrafineStepMm,
+                                                std::max(2, decimalsForStep(cfg.ui.ultrafineStepMm))) + "mm",
                     "Ultrafine Step", cfg.ui.ultrafineStepMm, 0.01f, 0.01f, cfg.ui.fineStepMm,
                     [](SystemConfig& c, float v) { c.ui.ultrafineStepMm = v; });
+
+    items.push_back({
+        "Toast: " + formatFloat(static_cast<float>(cfg.ui.toastDurationMs) / 1000.0f, 1) + "s",
+        [this, cfg, nowMs]() {
+            openNumberEditor(
+                "Toast Timeout", "s",
+                static_cast<float>(cfg.ui.toastDurationMs) / 1000.0f,
+                0.25f, 0.25f, 10.0f,
+                UiScreen::SettingsMenu,
+                [this, nowMs](float v, std::string& err) {
+                    SystemConfig next = storage_.getConfig();
+                    next.ui.toastDurationMs = static_cast<uint32_t>(std::lround(v * 1000.0f));
+                    const ValidationResult vr = storage_.updateConfig(next);
+                    if (!vr.ok) {
+                        err = vr.errors.empty() ? "Invalid config" : vr.errors.front();
+                        return false;
+                    }
+                    showToast("Setting saved", nowMs);
+                    return true;
+                });
+        }
+    });
 
     addBoolSetting(std::string("Lift BL: ") + (cfg.lift.backlash.enabled ? "ON" : "OFF"),
                    "Lift BL toggled",
@@ -991,7 +1093,7 @@ void UiEngine::handleInputTestEvent(const InputEvent& ev,
         } else if (ev.button == ButtonId::EncoderSw && snap.state == SystemState::Estop) {
             const BlockReason reason = controller_.acknowledgeEstopClear(false);
             if (reason != BlockReason::None) {
-                showToast(blockReasonToString(reason), nowMs);
+                notifyBlockReason(reason, nowMs);
             } else {
                 showToast("E-Stop cleared", nowMs);
             }
@@ -1083,56 +1185,58 @@ void UiEngine::render(uint32_t nowMs) {
                 break;
             case UiScreen::TopMenu: {
                 const auto items = buildTopMenuItems(nowMs);
-                renderListMenu("MENU", items, "OK:Select  Hold Back:Exit");
+                renderListMenu("MENU", items, "Select", "Hold:Exit");
                 break;
             }
             case UiScreen::PresetsMenu: {
                 const auto items = buildPresetsMenuItems(nowMs);
                 const std::string title = std::string("PRESETS: ") + axisIdToString(snap.activeAxis);
-                renderListMenu(title.c_str(), items, "OK:Go/Save  Back:Up");
+                renderListMenu(title.c_str(), items, "Go/Save", "Back");
                 break;
             }
             case UiScreen::PresetDeleteMenu: {
                 const auto items = buildPresetDeleteItems(nowMs);
-                renderListMenu("DELETE PRESET", items, "OK:Delete  Back:Up");
+                renderListMenu("DELETE PRESET", items, "Delete", "Back");
                 break;
             }
             case UiScreen::ZeroMenu: {
                 const auto items = buildZeroMenuItems(nowMs);
-                renderListMenu("ZERO & CALIBRATE", items, "OK:Run  Back:Up");
+                renderListMenu("ZERO & CALIBRATE", items, "Run", "Back");
                 break;
             }
             case UiScreen::ToolsMenu: {
                 const auto items = buildToolsMenuItems(nowMs);
-                renderListMenu("TOOLS & CHANGE", items, "OK:Select  Back:Up");
+                renderListMenu("TOOLS & CHANGE", items, "Select", "Back");
                 break;
             }
             case UiScreen::ToolSelectMenu: {
                 const auto items = buildToolSelectItems(nowMs);
-                renderListMenu("SELECT TOOL", items, "OK:Use  Back:Up");
+                renderListMenu("SELECT TOOL", items, "Use", "Back");
                 break;
             }
             case UiScreen::ToolDeleteMenu: {
                 const auto items = buildToolDeleteItems(nowMs);
-                renderListMenu("DELETE TOOL", items, "OK:Delete  Back:Up");
+                renderListMenu("DELETE TOOL", items, "Delete", "Back");
                 break;
             }
             case UiScreen::SettingsMenu: {
                 const auto items = buildSettingsMenuItems(nowMs);
-                renderListMenu("SETTINGS", items, "OK:Edit  Back:Up");
+                renderListMenu("SETTINGS", items, "Edit", "Back");
                 break;
             }
             case UiScreen::WifiMenu: {
                 const auto items = buildWifiMenuItems(nowMs);
-                renderListMenu("WI-FI & WEB UI", items, "OK:Toggle  Back:Up");
+                renderListMenu("WI-FI & WEB UI", items, "Toggle", "Back");
                 break;
             }
             case UiScreen::InputTestMenu: {
                 const auto items = buildInputTestItems(nowMs);
                 const bool estopLatched = (snap.state == SystemState::Estop);
+                const char* leftKey = (estopLatched && !snap.safety.estopActive) ? "ClrEstop" : "";
                 renderListMenu(estopLatched ? "INPUT TEST [ESTOP]" : "INPUT TEST",
                                items,
-                               estopLatched ? "OK:ClrEstop Back:Up" : "Turn:Scroll  Back:Up");
+                               leftKey,
+                               "Back");
                 break;
             }
             case UiScreen::SetupWizard:
@@ -1161,7 +1265,6 @@ void UiEngine::render(uint32_t nowMs) {
 
 void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
     const uint16_t w = canvas_.width();
-    const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t largeH = canvas_.lineHeight(FontSize::Large);
 
@@ -1186,22 +1289,32 @@ void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
     canvas_.drawText(static_cast<int16_t>(w > stateW ? w - stateW : 0), 0, FontSize::Small, stateStr);
     canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
 
-    // Primary DRO readout (show 2 decimals in Ultrafine mode so 0.01 mm steps are visible)
-    const int droDecimals = (snap.jogAccuracy == JogAccuracy::Ultrafine) ? 2 : 1;
-    const int16_t droY = static_cast<int16_t>(smallH + 5);
+    // Always display enough decimal places to resolve the configured ultrafine step
+    const int droDecimals = decimalsForStep(storage_.getConfig().ui.ultrafineStepMm);
+    const int16_t droY = static_cast<int16_t>(smallH + 3);
     const std::string droText = formatSignedMm(pos, droDecimals);
     canvas_.drawText(0, droY, FontSize::Large, droText.c_str());
 
     const uint16_t refW = canvas_.textWidth(FontSize::Small, refTag);
-    canvas_.drawText(static_cast<int16_t>(w > refW ? w - refW : 0),
-                     static_cast<int16_t>(droY + (largeH > smallH ? (largeH - smallH) / 2 : 0)),
-                     FontSize::Small, refTag);
+    canvas_.drawText(static_cast<int16_t>(w > refW ? w - refW : 0), droY, FontSize::Small, refTag);
 
-    // Secondary lines
+    if (snap.activeTool.has_value()) {
+        const std::string toolTag = "D" + formatFloat(snap.activeTool->diameterMm, 1);
+        const uint16_t droW = canvas_.textWidth(FontSize::Large, droText.c_str());
+        const uint16_t toolW = canvas_.textWidth(FontSize::Small, toolTag.c_str());
+        if (droW + toolW + 2U <= w) {
+            canvas_.drawText(static_cast<int16_t>(w - toolW),
+                             static_cast<int16_t>(droY + smallH),
+                             FontSize::Small,
+                             toolTag.c_str());
+        }
+    }
+
+    // Secondary line above soft-key bar
     const int16_t line2Y = static_cast<int16_t>(droY + largeH + 2);
     if (snap.controlMode == ControlMode::Relative) {
         const std::string stepLine = std::string("Step: ") +
-                                     formatFloat(snap.activeStepMm, 2) + "mm (" +
+                                     formatFloat(snap.activeStepMm, droDecimals) + "mm (" +
                                      jogAccuracyToString(snap.jogAccuracy) + ")";
         canvas_.drawText(0, line2Y, FontSize::Small, stepLine.c_str());
     } else {
@@ -1209,16 +1322,14 @@ void UiEngine::renderMainOperating(const SystemStatusSnapshot& snap) {
         canvas_.drawText(0, line2Y, FontSize::Small, tgtLine.c_str());
     }
 
-    const int16_t footerY = static_cast<int16_t>(h > smallH ? h - smallH : line2Y + smallH + 1);
-    if (snap.state == SystemState::Moving || snap.state == SystemState::Paused) {
-        canvas_.drawText(0, footerY, FontSize::Small, "OK:Pause/Res  Back:Abort");
-    } else if (snap.activeTool.has_value()) {
-        const std::string toolLine = "Tool: " + snap.activeTool->name;
-        canvas_.drawText(0, footerY, FontSize::Small, toolLine.c_str());
+    if (snap.state == SystemState::Moving) {
+        renderSoftKeys("Pause", "Abort");
+    } else if (snap.state == SystemState::Paused) {
+        renderSoftKeys("Resume", "Abort");
+    } else if (snap.controlMode == ControlMode::Relative) {
+        renderSoftKeys("StepSize", "Menu");
     } else {
-        canvas_.drawText(0, footerY, FontSize::Small,
-                         snap.liftRealZeroSet ? "RealZero: SET  Menu:Back"
-                                              : "RealZero: UNSET  Menu:Back");
+        renderSoftKeys("Move", "Menu");
     }
 }
 
@@ -1226,7 +1337,6 @@ void UiEngine::renderSequenceProgress(const SystemStatusSnapshot& snap,
                                       const HomingStatus& homing,
                                       const ProbeStatus& probe) {
     const uint16_t w = canvas_.width();
-    const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t medH = canvas_.lineHeight(FontSize::Medium);
 
@@ -1241,12 +1351,12 @@ void UiEngine::renderSequenceProgress(const SystemStatusSnapshot& snap,
                                 " X:" + formatFloat(snap.fenceMachMm, 1);
     canvas_.drawText(0, static_cast<int16_t>(medH + smallH + 9), FontSize::Small, posLine.c_str());
 
-    const int16_t footerY = static_cast<int16_t>(h > smallH ? h - smallH : 54);
-    if (snap.state == SystemState::Paused) {
-        canvas_.drawText(0, footerY, FontSize::Small, "PAUSED  OK:Res Back:Abort");
+    if (isProbe && snap.state == SystemState::Paused) {
+        renderSoftKeys("Resume", "Abort");
+    } else if (isProbe) {
+        renderSoftKeys("Pause", "Abort");
     } else {
-        canvas_.drawText(0, footerY, FontSize::Small,
-                         isProbe ? "OK:Pause  Back:Abort" : "Back:Abort");
+        renderSoftKeys("", "Abort");
     }
 }
 
@@ -1255,26 +1365,29 @@ void UiEngine::renderEstopOverlay(const SystemStatusSnapshot& snap) {
     const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t medH = canvas_.lineHeight(FontSize::Medium);
+    const uint16_t barH = softKeyBarHeight();
+    const int16_t barY = static_cast<int16_t>(h > barH ? h - barH : 0);
+    const int16_t upperH = static_cast<int16_t>(barY > 1 ? barY - 1 : barY);
 
-    canvas_.drawFrame(0, 0, static_cast<int16_t>(w), static_cast<int16_t>(h));
-    canvas_.drawBox(0, 0, static_cast<int16_t>(w), static_cast<int16_t>(medH + 4));
+    canvas_.drawFrame(0, 0, static_cast<int16_t>(w), upperH);
+    canvas_.drawBox(0, 0, static_cast<int16_t>(w), static_cast<int16_t>(medH + 3));
     canvas_.setDrawColor(0);
     canvas_.drawText(4, 2, FontSize::Medium, "!! E-STOP !!");
     canvas_.setDrawColor(1);
 
-    canvas_.drawText(4, static_cast<int16_t>(medH + 8), FontSize::Small,
-                     snap.safety.estopActive ? "Release E-Stop switch" : "Switch released");
-    canvas_.drawText(4, static_cast<int16_t>(medH + smallH + 12), FontSize::Small,
-                     "Press OK to clear latch");
-    canvas_.drawText(4, static_cast<int16_t>(h > smallH + 2 ? h - smallH - 2 : 50), FontSize::Small,
+    canvas_.drawText(4, static_cast<int16_t>(medH + 5), FontSize::Small,
+                     snap.safety.estopActive ? "Release E-Stop sw" : "Switch released");
+    canvas_.drawText(4, static_cast<int16_t>(medH + smallH + 7), FontSize::Small,
                      "Re-homing required");
+
+    renderSoftKeys(snap.safety.estopActive ? "" : "Clear", "");
 }
 
 void UiEngine::renderListMenu(const char* title,
                               const std::vector<MenuActionItem>& items,
-                              const char* footerHint) {
+                              const char* leftKey,
+                              const char* rightKey) {
     const uint16_t w = canvas_.width();
-    const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t rowH = smallH + 1;
     const size_t visRows = visibleListRows();
@@ -1299,13 +1412,11 @@ void UiEngine::renderListMenu(const char* title,
         }
     }
 
-    const int16_t footerY = static_cast<int16_t>(h > smallH ? h - smallH : 54);
-    canvas_.drawText(0, footerY, FontSize::Small, footerHint);
+    renderSoftKeys(leftKey, rightKey);
 }
 
 void UiEngine::renderNumberEditor() {
     const uint16_t w = canvas_.width();
-    const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t largeH = canvas_.lineHeight(FontSize::Large);
 
@@ -1313,13 +1424,12 @@ void UiEngine::renderNumberEditor() {
     canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
 
     const std::string valStr = formatFloat(editorValue_, 2) + " " + editorUnit_;
-    canvas_.drawText(4, static_cast<int16_t>(smallH + 10), FontSize::Large, valStr.c_str());
+    canvas_.drawText(4, static_cast<int16_t>(smallH + 4), FontSize::Large, valStr.c_str());
 
     const std::string rangeStr = "[" + formatFloat(editorMin_, 1) + " .. " + formatFloat(editorMax_, 1) + "]";
-    canvas_.drawText(0, static_cast<int16_t>(smallH + largeH + 14), FontSize::Small, rangeStr.c_str());
+    canvas_.drawText(0, static_cast<int16_t>(smallH + largeH + 6), FontSize::Small, rangeStr.c_str());
 
-    const int16_t footerY = static_cast<int16_t>(h > smallH ? h - smallH : 54);
-    canvas_.drawText(0, footerY, FontSize::Small, "OK:Save  Back:Cancel");
+    renderSoftKeys("Save", "Cancel");
 }
 
 void UiEngine::renderConfirmDialog() {
@@ -1327,31 +1437,18 @@ void UiEngine::renderConfirmDialog() {
     const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t medH = canvas_.lineHeight(FontSize::Medium);
+    const uint16_t barH = softKeyBarHeight();
+    const int16_t barY = static_cast<int16_t>(h > barH ? h - barH : 0);
+    const int16_t upperH = static_cast<int16_t>(barY > 1 ? barY - 1 : barY);
 
-    canvas_.drawFrame(0, 0, static_cast<int16_t>(w), static_cast<int16_t>(h));
+    canvas_.drawFrame(0, 0, static_cast<int16_t>(w), upperH);
     canvas_.drawText(4, 2, FontSize::Medium, confirmTitle_.c_str());
     canvas_.drawHLine(0, static_cast<int16_t>(medH + 3), static_cast<int16_t>(w));
 
     canvas_.drawText(4, static_cast<int16_t>(medH + 6), FontSize::Small, confirmLine1_.c_str());
     canvas_.drawText(4, static_cast<int16_t>(medH + smallH + 8), FontSize::Small, confirmLine2_.c_str());
 
-    const int16_t btnY = static_cast<int16_t>(h > smallH + 4 ? h - smallH - 4 : 48);
-    const int16_t halfW = static_cast<int16_t>(w / 2);
-
-    if (!confirmYes_) {
-        canvas_.drawBox(4, btnY, static_cast<int16_t>(halfW - 8), static_cast<int16_t>(smallH + 2));
-        canvas_.setDrawColor(0);
-    }
-    canvas_.drawText(10, btnY + 1, FontSize::Small, "NO");
-    canvas_.setDrawColor(1);
-
-    if (confirmYes_) {
-        canvas_.drawBox(static_cast<int16_t>(halfW + 4), btnY,
-                        static_cast<int16_t>(halfW - 8), static_cast<int16_t>(smallH + 2));
-        canvas_.setDrawColor(0);
-    }
-    canvas_.drawText(static_cast<int16_t>(halfW + 10), btnY + 1, FontSize::Small, "YES");
-    canvas_.setDrawColor(1);
+    renderSoftKeys(confirmYes_ ? "YES" : "No (Turn)", "Cancel", confirmYes_, false);
 }
 
 void UiEngine::renderRecalibratePrompt() {
@@ -1360,7 +1457,7 @@ void UiEngine::renderRecalibratePrompt() {
         {"Set Zero Here", {}},
         {"Auto-Probe Bit", {}}
     };
-    renderListMenu("RECALIBRATE Z?", items, "Tool/Change used");
+    renderListMenu("RECALIBRATE Z?", items, "Select", "Keep Z");
 }
 
 void UiEngine::handleSetupWizardEvent(const InputEvent& ev, uint32_t nowMs) {
@@ -1448,17 +1545,15 @@ void UiEngine::handleSetupWizardEvent(const InputEvent& ev, uint32_t nowMs) {
 
 void UiEngine::renderSetupWizard() {
     const uint16_t w = canvas_.width();
-    const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
     const uint16_t medH = canvas_.lineHeight(FontSize::Medium);
-    const int16_t footerY = static_cast<int16_t>(h > smallH ? h - smallH : 54);
 
     if (wizardStep_ == 0) {
         canvas_.drawText(0, 0, FontSize::Small, "SETUP WIZARD");
         canvas_.drawHLine(0, static_cast<int16_t>(smallH + 1), static_cast<int16_t>(w));
         canvas_.drawText(0, static_cast<int16_t>(smallH + 6), FontSize::Small, "Configure Lift & Fence");
         canvas_.drawText(0, static_cast<int16_t>(smallH * 2 + 10), FontSize::Small, "steps, gear & mm/rev");
-        canvas_.drawText(0, footerY, FontSize::Small, "OK:Start  Back:Skip");
+        renderSoftKeys("Start", "Skip");
         return;
     }
 
@@ -1492,8 +1587,8 @@ void UiEngine::renderSetupWizard() {
         }
 
         canvas_.drawText(0, static_cast<int16_t>(smallH + 4), FontSize::Small, paramLabel);
-        canvas_.drawText(4, static_cast<int16_t>(smallH * 2 + 8), FontSize::Large, valStr.c_str());
-        canvas_.drawText(0, footerY, FontSize::Small, "OK:Next   Back:Prev");
+        canvas_.drawText(4, static_cast<int16_t>(smallH * 2 + 6), FontSize::Large, valStr.c_str());
+        renderSoftKeys("Next", "Prev");
         return;
     }
 
@@ -1516,15 +1611,14 @@ void UiEngine::renderSetupWizard() {
 
     canvas_.drawText(0, static_cast<int16_t>(medH), FontSize::Small, liftLine);
     canvas_.drawText(0, static_cast<int16_t>(medH + smallH + 4), FontSize::Small, fenceLine);
-    canvas_.drawText(0, footerY, FontSize::Small, "OK:Save   Back:Prev");
+    renderSoftKeys("Save", "Prev");
 }
 
 void UiEngine::renderHoldExitBar() {
     const uint16_t w = canvas_.width();
     const uint16_t h = canvas_.height();
-    const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
-    const int16_t boxH = static_cast<int16_t>(smallH + 4);
-    const int16_t boxY = static_cast<int16_t>(h > boxH ? h - boxH : 0);
+    const int16_t boxH = static_cast<int16_t>(softKeyBarHeight());
+    const int16_t boxY = static_cast<int16_t>(h > static_cast<uint16_t>(boxH) ? h - boxH : 0);
 
     canvas_.setDrawColor(0);
     canvas_.drawBox(0, boxY, static_cast<int16_t>(w), boxH);
@@ -1550,9 +1644,8 @@ void UiEngine::renderToast(uint32_t nowMs) {
     }
     const uint16_t w = canvas_.width();
     const uint16_t h = canvas_.height();
-    const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
-    const int16_t toastH = static_cast<int16_t>(smallH + 4);
-    const int16_t toastY = static_cast<int16_t>(h > toastH ? h - toastH : 0);
+    const int16_t toastH = static_cast<int16_t>(softKeyBarHeight());
+    const int16_t toastY = static_cast<int16_t>(h > static_cast<uint16_t>(toastH) ? h - toastH : 0);
 
     canvas_.setDrawColor(0);
     canvas_.drawBox(0, toastY, static_cast<int16_t>(w), toastH);

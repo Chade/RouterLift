@@ -86,7 +86,9 @@ private:
     };
 
     void enterScreen(UiScreen next, size_t selected = 0);
-    void showToast(const std::string& msg, uint32_t nowMs, bool isSpindleBlock = false);
+    void showToast(const std::string& msg, uint32_t nowMs, uint32_t durationMs = 0);
+    void recordSpindleBlock(uint32_t nowMs);
+    void notifyBlockReason(BlockReason reason, uint32_t nowMs);
     void openNumberEditor(const std::string& title,
                           const std::string& unit,
                           float initialValue,
@@ -126,6 +128,11 @@ private:
 
     void adjustScroll(size_t itemCount, size_t visibleRows);
     size_t visibleListRows() const;
+    uint16_t softKeyBarHeight() const;
+    void renderSoftKeys(const char* leftLabel,
+                        const char* rightLabel,
+                        bool leftInverted = false,
+                        bool rightInverted = false);
 
     void renderMainOperating(const SystemStatusSnapshot& snap);
     void renderSequenceProgress(const SystemStatusSnapshot& snap,
@@ -134,7 +141,8 @@ private:
     void renderEstopOverlay(const SystemStatusSnapshot& snap);
     void renderListMenu(const char* title,
                         const std::vector<MenuActionItem>& items,
-                        const char* footerHint);
+                        const char* leftKey,
+                        const char* rightKey);
     void renderNumberEditor();
     void renderConfirmDialog();
     void renderRecalibratePrompt();

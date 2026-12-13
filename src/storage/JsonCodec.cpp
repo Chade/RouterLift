@@ -214,6 +214,7 @@ std::string JsonCodec::serializeConfig(const SystemConfig& cfg) const {
 
     if (cJSON* ui = cJSON_AddObjectToObject(root.get(), "ui")) {
         cJSON_AddNumberToObject(ui, "menu_exit_hold_ms", cfg.ui.menuExitHoldMs);
+        cJSON_AddNumberToObject(ui, "toast_duration_ms", cfg.ui.toastDurationMs);
         cJSON_AddNumberToObject(ui, "coarse_step_mm", cfg.ui.coarseStepMm);
         cJSON_AddNumberToObject(ui, "fine_step_mm", cfg.ui.fineStepMm);
         cJSON_AddNumberToObject(ui, "ultrafine_step_mm", cfg.ui.ultrafineStepMm);
@@ -330,6 +331,7 @@ bool JsonCodec::deserializeConfig(const std::string& text,
 
     if (const cJSON* ui = cJSON_GetObjectItemCaseSensitive(root.get(), "ui"); cJSON_IsObject(ui)) {
         readUInt32(ui, "menu_exit_hold_ms", cfg.ui.menuExitHoldMs);
+        readUInt32(ui, "toast_duration_ms", cfg.ui.toastDurationMs);
         readFloat(ui, "coarse_step_mm", cfg.ui.coarseStepMm);
         readFloat(ui, "fine_step_mm", cfg.ui.fineStepMm);
         readFloat(ui, "ultrafine_step_mm", cfg.ui.ultrafineStepMm);

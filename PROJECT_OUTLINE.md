@@ -374,9 +374,10 @@ The main screen adapts to the selected OLED resolution while always surfacing th
   - For Lift: `TBL` (Real Table Zero) vs. `WRK` (Temporary Work Zero).
   - For Fence: `CTR` (Spindle Center) vs. `OD` (Outer Diameter / Cut Depth).
 - **Secondary Line:**
-  - In `REL` mode: Active step size (`Step: 1.0 mm` or `0.1 mm`).
-  - In `ABS` mode: Preselected target (`Target: +15.0 mm`) + active step size.
-  - Active Tool name & diameter (e.g., `12mm Straight`) when applicable.
+  - In `REL` mode: Active step size (`Step: 1.00mm (COARSE)`).
+  - In `ABS` mode: Preselected target (`Tgt: +15.0 mm`).
+  - Active Tool diameter badge (`D12.0`) alongside the DRO when a tool is active.
+- **Two-Box Soft-Key Footer Bar (`y = 50..63` on `128×64`):** Every screen and overlay displays two framed rectangular button captions at the bottom of the display matching the two physical buttons directly below the OLED: **Left box** (`ENC_SW`) and **Right box** (`BTN_MENU_BACK`). Transient toasts and the hold-to-exit progress bar temporarily occupy this same `14 px` bottom band when active.
 
 ### 7.2 Navigation Rules
 - **From Main Screen:** Press `BTN_MENU_BACK` → Enter Top-Level Menu.
@@ -441,6 +442,7 @@ Main Screen (Live Control)
   "schema_version": 1,
   "ui": {
     "menu_exit_hold_ms": 700,
+    "toast_duration_ms": 2000,
     "coarse_step_mm": 1.0,
     "fine_step_mm": 0.1,
     "ultrafine_step_mm": 0.01

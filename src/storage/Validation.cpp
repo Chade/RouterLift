@@ -225,6 +225,9 @@ ValidationResult validateConfig(const SystemConfig& cfg) {
     if (cfg.ui.menuExitHoldMs < 200 || cfg.ui.menuExitHoldMs > 5000) {
         res.addError("ui.menuExitHoldMs must be in [200, 5000]");
     }
+    if (cfg.ui.toastDurationMs < 200 || cfg.ui.toastDurationMs > 10000) {
+        res.addError("ui.toastDurationMs must be in [200, 10000]");
+    }
     if (!isFinitePositive(cfg.ui.coarseStepMm)) {
         res.addError("ui.coarseStepMm must be > 0");
     }
@@ -339,6 +342,7 @@ void sanitizeConfig(SystemConfig& cfg) {
 
     // UI
     cfg.ui.menuExitHoldMs = std::clamp<uint32_t>(cfg.ui.menuExitHoldMs, 200, 5000);
+    cfg.ui.toastDurationMs = std::clamp<uint32_t>(cfg.ui.toastDurationMs, 200, 10000);
     if (!isFinitePositive(cfg.ui.coarseStepMm)) cfg.ui.coarseStepMm = defaults.ui.coarseStepMm;
     if (!isFinitePositive(cfg.ui.fineStepMm)) cfg.ui.fineStepMm = defaults.ui.fineStepMm;
     if (!isFinitePositive(cfg.ui.ultrafineStepMm)) cfg.ui.ultrafineStepMm = defaults.ui.ultrafineStepMm;

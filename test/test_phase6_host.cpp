@@ -399,8 +399,8 @@ void testUiEngineWifiSubmenuFlow() {
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 30);
     ASSERT_EQ(ui.screen(), UiScreen::SettingsMenu);
 
-    // Scroll to Wi-Fi & Web UI... (index 11 after adding Ultrafine)
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 11, 0}, 40);
+    // Scroll to Wi-Fi & Web UI... (index 12 after adding Toast timeout)
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 12, 0}, 40);
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 50);
     ASSERT_EQ(ui.screen(), UiScreen::WifiMenu);
     ASSERT_TRUE(canvas.containsText("WiFi: OFF"));
@@ -626,11 +626,11 @@ void testSetupWizardFirstBootAndResetFlow() {
     ASSERT_NEAR(lastApplied.lift.mmPerRev, expectedLiftMmRev, 1e-4f);
     ASSERT_FALSE(ui.startSetupWizardIfNeeded());
 
-    // Settings -> Reset Defaults (index 12 after adding Ultrafine) -> YES -> auto-launches SetupWizard
+    // Settings -> Reset Defaults (index 13 after adding Toast timeout) -> YES -> auto-launches SetupWizard
     send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 180);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 190); // Settings
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 200);
-    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 12, 0}, 210); // Reset Defaults
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 13, 0}, 210); // Reset Defaults
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 220);
     ASSERT_EQ(ui.screen(), UiScreen::ConfirmDialog);
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 230); // YES

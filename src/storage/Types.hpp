@@ -67,6 +67,7 @@ inline bool wifiModeFromString(const std::string& text, WifiMode& out) {
 /// UI interaction and jog step configuration.
 struct UiConfig {
     uint32_t menuExitHoldMs = 700;
+    uint32_t toastDurationMs = 2000;
     float coarseStepMm = 1.0f;
     float fineStepMm = 0.1f;
     float ultrafineStepMm = 0.01f;

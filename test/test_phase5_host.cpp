@@ -64,8 +64,18 @@ public:
         return static_cast<uint16_t>(std::strlen(text) * charW);
     }
 
+    struct DrawnRect {
+        int16_t x;
+        int16_t y;
+        int16_t w;
+        int16_t h;
+        uint8_t color;
+    };
+
     void clear() override {
         texts.clear();
+        frames.clear();
+        boxes.clear();
         boxCount = 0;
         frameCount = 0;
         drawColor = 1;
@@ -80,8 +90,14 @@ public:
     }
 
     void drawHLine(int16_t, int16_t, int16_t) override {}
-    void drawFrame(int16_t, int16_t, int16_t, int16_t) override { ++frameCount; }
-    void drawBox(int16_t, int16_t, int16_t, int16_t) override { ++boxCount; }
+    void drawFrame(int16_t x, int16_t y, int16_t w, int16_t h) override {
+        ++frameCount;
+        frames.push_back({x, y, w, h, drawColor});
+    }
+    void drawBox(int16_t x, int16_t y, int16_t w, int16_t h) override {
+        ++boxCount;
+        boxes.push_back({x, y, w, h, drawColor});
+    }
     void sendBuffer() override { ++sendCount; }
 
     bool containsText(const std::string& needle) const {
@@ -93,11 +109,45 @@ public:
         return false;
     }
 
+    bool hasBottomRectAt(int16_t rx, int16_t rw, bool filledWhite = false) const {
+        const auto& vec = filledWhite ? boxes : frames;
+        for (const auto& r : vec) {
+            if (r.x == rx && r.y == 50 && r.w == rw && r.h == 14 && r.color == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool hasSoftKeyText(const std::string& label, bool rightSide, uint8_t color = 1) const {
+        for (const auto& t : texts) {
+            if (t.text == label && t.yTop == 52 && t.color == color) {
+                if (!rightSide && t.x >= 0 && t.x < 63) return true;
+                if (rightSide && t.x >= 65 && t.x < 128) return true;
+            }
+        }
+        return false;
+    }
+
+    bool upperContentClearsSoftKeyBar() const {
+        for (const auto& t : texts) {
+            if (t.yTop < 50) {
+                const int16_t bottom = static_cast<int16_t>(t.yTop + lineHeight(t.size));
+                if (bottom > 50) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     uint8_t drawColor = 1;
     int boxCount = 0;
     int frameCount = 0;
     int sendCount = 0;
     std::vector<DrawnText> texts;
+    std::vector<DrawnRect> frames;
+    std::vector<DrawnRect> boxes;
 };
 
 class MemoryFileSystem : public IFileSystem {
@@ -525,12 +575,196 @@ void testProbeConfirmEstopAndLedDirectives() {
     ASSERT_EQ(h.ui.computeLedDirective(2530).statusFault, LedPattern::Off);
 }
 
+void testSoftKeyFooterAcrossScreens() {
+    Harness h;
+    h.backend.lift.homed = true;
+    h.backend.fence.homed = true;
+    h.tick(50);
+
+    // MainOperating Idle REL -> StepSize / Menu in two bottom boxes
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(0, 63));
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(65, 63));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("StepSize", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Menu", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+
+    // Moving -> Pause / Abort; Paused -> Resume / Abort
+    ASSERT_EQ(h.ctrl.jogRelative(AxisId::Lift, 4.0f), BlockReason::None);
+    h.tick(60);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Pause", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Abort", true));
+    ASSERT_TRUE(h.ctrl.togglePauseResume());
+    h.tick(70);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Resume", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Abort", true));
+    h.ctrl.abortMotion();
+    h.tick(80);
+
+    // Idle ABS -> Move / Menu
+    ASSERT_EQ(h.ctrl.setControlMode(ControlMode::Absolute), BlockReason::None);
+    h.tick(90);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Move", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Menu", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+
+    // TopMenu -> Select / Hold:Exit
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 100);
+    ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(0, 63));
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(65, 63));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Select", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Hold:Exit", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+
+    // Settings -> NumberEditor -> Save / Cancel, non-overlapping upper text
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 5, 0}, 110);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 120);
+    ASSERT_EQ(h.ui.screen(), UiScreen::SettingsMenu);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Edit", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Back", true));
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 130);
+    ASSERT_EQ(h.ui.screen(), UiScreen::NumberEditor);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Save", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Cancel", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 140); // back to Settings
+
+    // ConfirmDialog via Zero -> Auto Tool Probe: No (Turn) / Cancel, then YES inverted / Cancel
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 150); // TopMenu
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 160);     // Zero & Calibrate
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 170);
+    ASSERT_EQ(h.ui.screen(), UiScreen::ZeroMenu);
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 3, 0}, 180);     // Auto Tool Probe
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 190);
+    ASSERT_EQ(h.ui.screen(), UiScreen::ConfirmDialog);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("No (Turn)", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Cancel", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 200);
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(0, 63, true));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("YES", false, 0));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Cancel", true));
+
+    // Confirm -> SequenceProgress (Auto-Probing) -> Pause / Abort
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 210);
+    ASSERT_TRUE(h.probe.isActive());
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Pause", false));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Abort", true));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 220);
+
+    // EstopOverlay -> active: left empty, right empty; released: left Clear, right empty
+    h.safety.estopActive = true;
+    h.tick(230);
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(0, 63));
+    ASSERT_TRUE(h.canvas.hasBottomRectAt(65, 63));
+    ASSERT_FALSE(h.canvas.hasSoftKeyText("Clear", false));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+
+    h.safety.estopActive = false;
+    h.tick(240);
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("Clear", false));
+    ASSERT_TRUE(h.canvas.upperContentClearsSoftKeyBar());
+}
+
+void testConfigurableToastTimeoutAndSpindleBlock() {
+    Harness h;
+    SystemConfig cfg = h.storage.getConfig();
+    cfg.ui.toastDurationMs = 500;
+    ASSERT_TRUE(h.storage.updateConfig(cfg, false).ok);
+
+    // Trigger toast via showToast -> uses configured 500 ms timeout
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 1000);
+    h.tick(1400);
+    ASSERT_TRUE(h.canvas.containsText("Step: FINE"));
+    {
+        bool drewToastClearBox = false;
+        for (const auto& b : h.canvas.boxes) {
+            if (b.x == 0 && b.y == 50 && b.w == 128 && b.h == 14 && b.color == 0) {
+                drewToastClearBox = true;
+                break;
+            }
+        }
+        ASSERT_TRUE(drewToastClearBox);
+    }
+
+    // At t = 1500 (>= 1000 + 500), toast expires revealing soft keys
+    h.tick(1500);
+    ASSERT_FALSE(h.canvas.containsText("Step: FINE"));
+    ASSERT_TRUE(h.canvas.hasSoftKeyText("StepSize", false));
+
+    // Verify spindle-block LED stays active independently of the shorter 500 ms toast timeout
+    cfg.safety.blockJogWhileSpindleRunning = true;
+    ASSERT_TRUE(h.storage.updateConfig(cfg, false).ok);
+
+    // Normal toast (axis swap) does NOT trigger spindle-block fault blink
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 2000);
+    ASSERT_EQ(h.ui.computeLedDirective(2100).statusFault, LedPattern::Off);
+
+    // Spindle-blocked jog triggers notifyBlockReason() -> toast (500 ms) + spindle block LED (2000 ms)
+    h.safety.spindleRunning = true;
+    h.tick(2150);
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 2200);
+    ASSERT_TRUE(h.canvas.containsText("Spindle is running"));
+    ASSERT_EQ(h.ui.computeLedDirective(2200).statusFault, LedPattern::FastBlink);
+
+    h.safety.spindleRunning = false;
+    h.tick(2800); // > 2200 + 500 -> toast expired, but < 2200 + 2000 -> LED still FastBlink
+    ASSERT_FALSE(h.canvas.containsText("Spindle is running"));
+    ASSERT_EQ(h.ui.computeLedDirective(2800).statusFault, LedPattern::FastBlink);
+    ASSERT_EQ(h.ui.computeLedDirective(4300).statusFault, LedPattern::Off);
+}
+
+void testDroAlwaysMatchesUltrafineDecimals() {
+    Harness h;
+    h.backend.lift.homed = true;
+    h.backend.lift.posMm = 12.34f;
+    h.ctrl.setLiftRealZeroMach(0.0f);
+
+    // Default ultrafineStepMm = 0.01 -> 2 decimals in Coarse, Fine, Ultrafine, and Absolute target
+    h.tick(100);
+    ASSERT_EQ(h.ctrl.snapshot().jogAccuracy, JogAccuracy::Coarse);
+    ASSERT_TRUE(h.canvas.containsText("+12.34 mm"));
+    ASSERT_TRUE(h.canvas.containsText("Step: 1.00mm (COARSE)"));
+
+    h.ctrl.setJogAccuracy(JogAccuracy::Fine);
+    h.tick(110);
+    ASSERT_TRUE(h.canvas.containsText("+12.34 mm"));
+    ASSERT_TRUE(h.canvas.containsText("Step: 0.10mm (FINE)"));
+
+    ASSERT_EQ(h.ctrl.setControlMode(ControlMode::Absolute), BlockReason::None);
+    h.tick(120);
+    ASSERT_TRUE(h.canvas.containsText("+12.34 mm"));
+    ASSERT_TRUE(h.canvas.containsText("Tgt: +12.34 mm"));
+
+    // Back to REL + Coarse, change ultrafineStepMm = 0.005 -> 3 decimals everywhere
+    ASSERT_EQ(h.ctrl.setControlMode(ControlMode::Relative), BlockReason::None);
+    h.ctrl.setJogAccuracy(JogAccuracy::Coarse);
+    SystemConfig cfg = h.storage.getConfig();
+    cfg.ui.ultrafineStepMm = 0.005f;
+    ASSERT_TRUE(h.storage.updateConfig(cfg, false).ok);
+    h.tick(130);
+    ASSERT_TRUE(h.canvas.containsText("+12.340 mm"));
+    ASSERT_TRUE(h.canvas.containsText("Step: 1.000mm (COARSE)"));
+
+    // Change ultrafineStepMm = 0.1 -> 1 decimal everywhere
+    cfg.ui.ultrafineStepMm = 0.1f;
+    ASSERT_TRUE(h.storage.updateConfig(cfg, false).ok);
+    h.tick(140);
+    ASSERT_TRUE(h.canvas.containsText("+12.3 mm"));
+    ASSERT_TRUE(h.canvas.containsText("Step: 1.0mm (COARSE)"));
+}
+
 } // namespace
 
 int main() {
     testMainScreenAndHoldToExitGuard();
     testMenusPresetsToolsAndSettings();
     testProbeConfirmEstopAndLedDirectives();
+    testSoftKeyFooterAcrossScreens();
+    testConfigurableToastTimeoutAndSpindleBlock();
+    testDroAlwaysMatchesUltrafineDecimals();
 
     std::printf("Phase 5 host tests: %d run, %d failed\n", gTestsRun, gTestsFailed);
     return (gTestsFailed == 0) ? 0 : 1;
