@@ -317,10 +317,21 @@ void testMainScreenAndHoldToExitGuard() {
     ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
     ASSERT_TRUE(h.canvas.containsText("Hold Back to exit"));
 
-    // Hold start + progress draws hold bar and sets MenuBack LED to Pulse
+    // Hold start + progress draws hold bar without toast overlap and uses XOR color (2) on text
     h.send({InputEventType::ButtonHoldStart, ButtonId::MenuBack, 0, 0}, 300);
     h.send({InputEventType::ButtonHoldProgress, ButtonId::MenuBack, 0, 50}, 500);
-    ASSERT_TRUE(h.canvas.containsText("Hold to exit menu"));
+    ASSERT_FALSE(h.canvas.containsText("Hold Back to exit"));
+    ASSERT_TRUE(h.canvas.containsText("Hold to exit menu..."));
+    {
+        bool foundXorText = false;
+        for (const auto& t : h.canvas.texts) {
+            if (t.text == "Hold to exit menu..." && t.color == 2) {
+                foundXorText = true;
+                break;
+            }
+        }
+        ASSERT_TRUE(foundXorText);
+    }
     ASSERT_EQ(h.ui.computeLedDirective(500).menuBack, LedPattern::Pulse);
 
     // Early release cancels exit and stays in TopMenu

@@ -303,6 +303,8 @@ void UiEngine::handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs) {
             if (ev.button == ButtonId::MenuBack) {
                 holdActive_ = true;
                 holdProgressPct_ = 0;
+                toastText_.clear();
+                toastExpireMs_ = 0;
             }
             break;
         case InputEventType::ButtonHoldProgress:
@@ -319,6 +321,8 @@ void UiEngine::handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs) {
             break;
         case InputEventType::ButtonLongPress:
             if (ev.button == ButtonId::MenuBack) {
+                toastText_.clear();
+                toastExpireMs_ = 0;
                 enterScreen(UiScreen::MainOperating, 0);
             }
             break;
@@ -1148,8 +1152,9 @@ void UiEngine::render(uint32_t nowMs) {
 
     if (screen_ == UiScreen::TopMenu && holdActive_) {
         renderHoldExitBar();
+    } else {
+        renderToast(nowMs);
     }
-    renderToast(nowMs);
 
     canvas_.sendBuffer();
 }
@@ -1518,23 +1523,25 @@ void UiEngine::renderHoldExitBar() {
     const uint16_t w = canvas_.width();
     const uint16_t h = canvas_.height();
     const uint16_t smallH = canvas_.lineHeight(FontSize::Small);
-    const int16_t boxH = static_cast<int16_t>(smallH + 8);
+    const int16_t boxH = static_cast<int16_t>(smallH + 4);
     const int16_t boxY = static_cast<int16_t>(h > boxH ? h - boxH : 0);
 
     canvas_.setDrawColor(0);
     canvas_.drawBox(0, boxY, static_cast<int16_t>(w), boxH);
     canvas_.setDrawColor(1);
     canvas_.drawFrame(0, boxY, static_cast<int16_t>(w), boxH);
-    canvas_.drawText(4, boxY + 2, FontSize::Small, "Hold to exit menu...");
 
-    const int16_t barX = 4;
-    const int16_t barY = static_cast<int16_t>(boxY + smallH + 3);
-    const int16_t barW = static_cast<int16_t>(w > 8 ? w - 8 : w);
-    const int16_t fillW = static_cast<int16_t>((static_cast<int32_t>(barW) * holdProgressPct_) / 100);
-    canvas_.drawFrame(barX, barY, barW, 4);
-    if (fillW > 0) {
-        canvas_.drawBox(barX, barY, fillW, 4);
+    const int16_t innerW = static_cast<int16_t>(w > 2 ? w - 2 : w);
+    const int16_t fillW = static_cast<int16_t>((static_cast<int32_t>(innerW) * holdProgressPct_) / 100);
+    if (fillW > 0 && boxH > 2) {
+        canvas_.drawBox(1, static_cast<int16_t>(boxY + 1), fillW, static_cast<int16_t>(boxH - 2));
     }
+
+    // XOR draw mode (2) inverts text pixels covered by the filled bar while keeping
+    // uncovered text white-on-black, with zero vertical shifting.
+    canvas_.setDrawColor(2);
+    canvas_.drawText(3, static_cast<int16_t>(boxY + 2), FontSize::Small, "Hold to exit menu...");
+    canvas_.setDrawColor(1);
 }
 
 void UiEngine::renderToast(uint32_t nowMs) {

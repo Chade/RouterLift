@@ -22,6 +22,7 @@ public:
     virtual uint16_t textWidth(FontSize size, const char* text) const = 0;
 
     virtual void clear() = 0;
+    /// Color: 0 = clear/black, 1 = set/white, 2 = XOR/invert (for progress bars over text).
     virtual void setDrawColor(uint8_t color) = 0;
     virtual void drawText(int16_t x, int16_t yTop, FontSize size, const char* text) = 0;
     virtual void drawHLine(int16_t x, int16_t y, int16_t w) = 0;

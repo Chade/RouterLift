@@ -67,6 +67,7 @@ void U8g2Display::drawText(int16_t x, int16_t yTop, FontSize size, const char* t
     }
     u8g2_.setFont(fontFor(size));
     u8g2_.setFontPosTop();
+    u8g2_.setFontMode(1); // Transparent glyph background so XOR color (2) works over filled boxes
     u8g2_.drawStr(x, yTop, text);
 }
 
