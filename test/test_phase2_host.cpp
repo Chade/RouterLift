@@ -160,6 +160,22 @@ void testAxisHelpers() {
     pins.liftEnable = PIN_UNASSIGNED;
     pins.fenceEnable = PIN_UNASSIGNED;
     ASSERT_FALSE(usesSharedEnablePin(pins));
+
+    // normalizeMaxZeroRange: MinThenMax result -> max == 0.0, min == -travel, pos == -backoff
+    const auto r1 = normalizeMaxZeroRange(0.0f, 112.5f, 110.5f);
+    ASSERT_EQ(r1.minMm, -112.5f);
+    ASSERT_EQ(r1.maxMm, 0.0f);
+    ASSERT_EQ(r1.posMm, -2.0f);
+
+    const auto r2 = normalizeMaxZeroRange(-50.0f, 70.0f, 68.0f);
+    ASSERT_EQ(r2.minMm, -120.0f);
+    ASSERT_EQ(r2.maxMm, 0.0f);
+    ASSERT_EQ(r2.posMm, -2.0f);
+
+    const auto r3 = normalizeMaxZeroRange(-112.5f, 0.0f, -110.5f);
+    ASSERT_EQ(r3.minMm, -112.5f);
+    ASSERT_EQ(r3.maxMm, 0.0f);
+    ASSERT_EQ(r3.posMm, -110.5f);
 }
 
 } // namespace

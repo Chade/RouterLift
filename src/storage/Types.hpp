@@ -87,8 +87,8 @@ struct HomingConfig {
     float fastVelocityMmS = 15.0f;
     float slowVelocityMmS = 5.0f;
     float retractMm = 5.0f;
-    float backoffMm = 2.0f;
-    float maxTravelMm = 150.0f;
+    float backoffMm = 10.0f;
+    float maxTravelMm = 160.0f;
     float homePosMm = 0.0f;
 };
 
@@ -111,18 +111,18 @@ struct LiftConfig {
     float accelMmS2 = 200.0f;
     float decelMmS2 = 200.0f;
     float fastStopDecelMmS2 = 1000.0f;
-    float minMm = -50.0f;
-    float maxMm = 75.0f;
-    float toolChangeMm = 70.0f;
+    float minMm = -160.0f;
+    float maxMm = 0.0f;
+    float toolChangeMm = -10.0f;
     BacklashConfig backlash {};
     HomingConfig homing {
         HomingStrategy::MinThenMax,
-        15.0f,
-        5.0f,
-        5.0f,
-        2.0f,
-        150.0f,
-        -50.0f
+        15.0f,  // fastVelocityMmS
+        5.0f,   // slowVelocityMmS
+        10.0f,  // retractMm
+        10.0f,  // backoffMm
+        160.0f, // maxTravelMm
+        0.0f    // homePosMm
     };
 };
 
@@ -150,10 +150,10 @@ struct FenceConfig {
         HomingStrategy::Min,
         15.0f,
         5.0f,
-        5.0f,
-        2.0f,
-        200.0f,
-        -10.0f
+        10.0f,
+        10.0f,
+        160.0f,
+        0.0f
     };
 };
 
@@ -166,7 +166,7 @@ struct ProbeConfig {
     float liftStartMm = -30.0f;
     float fastSpeedMmS = 8.0f;
     float slowSpeedMmS = 1.5f;
-    float backoffMm = 3.0f;
+    float backoffMm = 10.0f;
     float retractMm = 5.0f;
 };
 

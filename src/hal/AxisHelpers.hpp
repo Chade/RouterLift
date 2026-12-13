@@ -27,4 +27,21 @@ inline bool usesSharedEnablePin(const PinMapConfig& pins) {
     return pins.liftEnable >= 0 && pins.liftEnable == pins.fenceEnable;
 }
 
+struct CalibratedAxisRange {
+    float minMm = 0.0f;
+    float maxMm = 0.0f;
+    float posMm = 0.0f;
+};
+
+/// Shifts a calibrated [min, max] range and current position so max == 0.0 mm and min == -(max - min).
+inline CalibratedAxisRange normalizeMaxZeroRange(float currentMinMm,
+                                                 float currentMaxMm,
+                                                 float currentPosMm) {
+    const float travel = currentMaxMm - currentMinMm;
+    if (!std::isfinite(travel) || !(travel > 0.0f)) {
+        return {currentMinMm, currentMaxMm, currentPosMm};
+    }
+    return {-travel, 0.0f, currentPosMm - currentMaxMm};
+}
+
 } // namespace RouterLift

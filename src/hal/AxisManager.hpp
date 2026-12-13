@@ -74,6 +74,7 @@ private:
 
     bool ready_ = false;
     bool attachedToStopLoop_ = false;
+    HomingStrategy liftHomingStrategy_ = HomingStrategy::MinThenMax;
     AxisMotionParams liftParams_ {};
     AxisMotionParams fenceParams_ {};
 

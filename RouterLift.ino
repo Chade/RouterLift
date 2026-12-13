@@ -38,6 +38,7 @@ RouterLift::UiEngine gUi(gDisplay, gController, gHoming, gProbe, gStorage, &gWeb
 bool gStorageReady = false;
 bool gLastWizardDone = false;
 uint32_t gLastUiRenderMs = 0;
+RouterLift::HomingSequenceState gLastHomingState = RouterLift::HomingSequenceState::Idle;
 std::string gSerialBuffer;
 std::vector<RouterLift::InputEvent> gEventBuffer;
 
@@ -520,6 +521,24 @@ void loop() {
         const auto safety = gInputs.safetySnapshot();
         gController.update(safety);
         gHoming.update(safety);
+        const auto homingNow = gHoming.status();
+        if (homingNow.state != gLastHomingState) {
+            Serial.printf("[HOMING] %s (%s) | liftHomed=%d fenceHomed=%d\n",
+                          RouterLift::homingSequenceStateToString(homingNow.state),
+                          homingNow.message.c_str(),
+                          gAxes.isHomed(RouterLift::AxisId::Lift) ? 1 : 0,
+                          gAxes.isHomed(RouterLift::AxisId::Fence) ? 1 : 0);
+            if (homingNow.state == RouterLift::HomingSequenceState::Succeeded) {
+                Serial.printf("[HOMING] Calibrated Lift=[%.2f, %.2f] pos=%.2f mm | Fence=[%.2f, %.2f] pos=%.2f mm\n",
+                              gAxes.getMinLimitMm(RouterLift::AxisId::Lift),
+                              gAxes.getMaxLimitMm(RouterLift::AxisId::Lift),
+                              gAxes.getPositionMm(RouterLift::AxisId::Lift),
+                              gAxes.getMinLimitMm(RouterLift::AxisId::Fence),
+                              gAxes.getMaxLimitMm(RouterLift::AxisId::Fence),
+                              gAxes.getPositionMm(RouterLift::AxisId::Fence));
+            }
+            gLastHomingState = homingNow.state;
+        }
         gProbe.update(safety);
 
         if (!gEventBuffer.empty()) {

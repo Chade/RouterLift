@@ -493,21 +493,21 @@ Main Screen (Live Control)
     "accel_mm_s2": 200.0,
     "decel_mm_s2": 200.0,
     "fast_stop_decel_mm_s2": 1000.0,
-    "min_mm": -50.0,
-    "max_mm": 75.0,
-    "tool_change_mm": 70.0,
+    "min_mm": -125.0,
+    "max_mm": 0.0,
+    "tool_change_mm": -5.0,
     "backlash_enabled": true,
     "backlash_overshoot_mm": 1.5,
     "backlash_approach_dir": 1,
     "backlash_on_jog": false,
     "homing": {
       "strategy": "MinThenMax",
-      "fast_velocity_mm_s": 20.0,
-      "slow_velocity_mm_s": 4.0,
+      "fast_velocity_mm_s": 15.0,
+      "slow_velocity_mm_s": 5.0,
       "retract_mm": 5.0,
       "backoff_mm": 2.0,
       "max_travel_mm": 150.0,
-      "home_pos_mm": -50.0
+      "home_pos_mm": 0.0
     }
   },
   "fence": {

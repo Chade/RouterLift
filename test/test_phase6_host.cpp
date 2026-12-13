@@ -149,10 +149,11 @@ public:
         float posMm = 0.0f;
         float minLimitMm = -50.0f;
         float maxLimitMm = 75.0f;
+        HomingDoneCallback homingCb;
     };
 
-    AxisState lift {true, false, false, false, false, false, false, 14.5f, -50.0f, 75.0f};
-    AxisState fence {true, false, false, false, false, false, false, 22.0f, -10.0f, 150.0f};
+    AxisState lift {true, false, false, false, false, false, false, 14.5f, -50.0f, 75.0f, nullptr};
+    AxisState fence {true, false, false, false, false, false, false, 22.0f, -10.0f, 150.0f, nullptr};
 
     AxisState& st(AxisId id) { return (id == AxisId::Lift) ? lift : fence; }
     const AxisState& st(AxisId id) const { return (id == AxisId::Lift) ? lift : fence; }
@@ -172,8 +173,25 @@ public:
 
     bool moveRelative(AxisId, float, float) override { return true; }
     bool moveAbsolute(AxisId, float, float) override { return true; }
-    bool startHoming(AxisId, HomingDoneCallback = nullptr) override { return true; }
-    void abortHoming(AxisId) override {}
+    bool startHoming(AxisId id, HomingDoneCallback cb = nullptr) override {
+        auto& s = st(id);
+        s.homing = true;
+        s.homed = false;
+        s.homingCb = std::move(cb);
+        return true;
+    }
+    void abortHoming(AxisId id) override {
+        st(id).homing = false;
+        st(id).homingCb = nullptr;
+    }
+    void finishHoming(AxisId id, bool success) {
+        auto& s = st(id);
+        s.homing = false;
+        s.homed = success;
+        auto cb = std::move(s.homingCb);
+        s.homingCb = nullptr;
+        if (cb) cb(success);
+    }
     bool pause(AxisId) override { return true; }
     bool resume(AxisId) override { return true; }
     bool fastStop(AxisId) override { return true; }
@@ -521,7 +539,8 @@ void testSetupWizardFirstBootAndResetFlow() {
     };
 
     // Fresh defaults -> startSetupWizardIfNeeded() opens Step 0
-    ASSERT_FALSE(storage.getConfig().setupWizardDone);
+    const SystemConfig initialCfg = storage.getConfig();
+    ASSERT_FALSE(initialCfg.setupWizardDone);
     ASSERT_TRUE(ui.startSetupWizardIfNeeded());
     ui.render(0);
     ASSERT_EQ(ui.screen(), UiScreen::SetupWizard);
@@ -545,11 +564,14 @@ void testSetupWizardFirstBootAndResetFlow() {
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 10, 0}, 60);
     ASSERT_TRUE(canvas.containsText("1.50"));
 
-    // Step 4 (Lift mm/rev): 4.00 -> 5.00
+    // Step 4 (Lift mm/rev): +4 clicks = +1.00 mm
+    const float expectedLiftMmRev = initialCfg.lift.mmPerRev + 1.00f;
+    char expectedBuf[32];
+    std::snprintf(expectedBuf, sizeof(expectedBuf), "%.2f mm", static_cast<double>(expectedLiftMmRev));
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 70);
     ASSERT_TRUE(canvas.containsText("SETUP 4/8: Lift"));
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 4, 0}, 80);
-    ASSERT_TRUE(canvas.containsText("5.00 mm"));
+    ASSERT_TRUE(canvas.containsText(expectedBuf));
 
     // Step 5 (Fence steps/rev): keep 200
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 90);
@@ -568,17 +590,25 @@ void testSetupWizardFirstBootAndResetFlow() {
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 20, 0}, 130);
     ASSERT_TRUE(canvas.containsText("2.00"));
 
-    // Step 8 (Fence mm/rev): 8.00 -> 10.00
+    // Step 8 (Fence mm/rev): +8 clicks = +2.00 mm
+    const float expectedFenceMmRev = initialCfg.fence.mmPerRev + 2.00f;
+    std::snprintf(expectedBuf, sizeof(expectedBuf), "%.2f mm", static_cast<double>(expectedFenceMmRev));
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 140);
     ASSERT_TRUE(canvas.containsText("SETUP 8/8: Fence"));
     send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 8, 0}, 150);
-    ASSERT_TRUE(canvas.containsText("10.00 mm"));
+    ASSERT_TRUE(canvas.containsText(expectedBuf));
 
     // Step 9 (Confirm) -> Save
+    char expectedLiftSummary[32];
+    char expectedFenceSummary[32];
+    std::snprintf(expectedLiftSummary, sizeof(expectedLiftSummary), "Z:400/32 g1.5 %.2f",
+                  static_cast<double>(expectedLiftMmRev));
+    std::snprintf(expectedFenceSummary, sizeof(expectedFenceSummary), "X:200/8 g2.0 %.2f",
+                  static_cast<double>(expectedFenceMmRev));
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 160);
     ASSERT_TRUE(canvas.containsText("SETUP: CONFIRM"));
-    ASSERT_TRUE(canvas.containsText("Z:400/32 g1.5 5.00"));
-    ASSERT_TRUE(canvas.containsText("X:200/8 g2.0 10.00"));
+    ASSERT_TRUE(canvas.containsText(expectedLiftSummary));
+    ASSERT_TRUE(canvas.containsText(expectedFenceSummary));
     send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 170);
 
     ASSERT_EQ(ui.screen(), UiScreen::MainOperating);
@@ -588,12 +618,12 @@ void testSetupWizardFirstBootAndResetFlow() {
     ASSERT_EQ(saved.lift.stepsPerRev, 400u);
     ASSERT_EQ(saved.lift.microsteps, 32u);
     ASSERT_NEAR(saved.lift.gearRatio, 1.50f, 1e-4f);
-    ASSERT_NEAR(saved.lift.mmPerRev, 5.00f, 1e-4f);
+    ASSERT_NEAR(saved.lift.mmPerRev, expectedLiftMmRev, 1e-4f);
     ASSERT_EQ(saved.fence.stepsPerRev, 200u);
     ASSERT_EQ(saved.fence.microsteps, 8u);
     ASSERT_NEAR(saved.fence.gearRatio, 2.00f, 1e-4f);
-    ASSERT_NEAR(saved.fence.mmPerRev, 10.00f, 1e-4f);
-    ASSERT_NEAR(lastApplied.lift.mmPerRev, 5.00f, 1e-4f);
+    ASSERT_NEAR(saved.fence.mmPerRev, expectedFenceMmRev, 1e-4f);
+    ASSERT_NEAR(lastApplied.lift.mmPerRev, expectedLiftMmRev, 1e-4f);
     ASSERT_FALSE(ui.startSetupWizardIfNeeded());
 
     // Settings -> Reset Defaults (index 12 after adding Ultrafine) -> YES -> auto-launches SetupWizard
@@ -622,6 +652,63 @@ void testSetupWizardFirstBootAndResetFlow() {
     ASSERT_TRUE(canvas.containsText("+14.50 mm"));
 }
 
+void testHomingResultToastsAndAxisSpecificAbsError() {
+    MemoryFileSystem fs;
+    HostWebCodec codec;
+    StorageManager storage(fs, codec);
+    storage.begin();
+
+    FakeMotionBackend backend;
+    backend.lift.homed = false;
+    backend.fence.homed = false;
+
+    MotionController ctrl(backend, storage);
+    HomingOrchestrator homing(backend, ctrl, storage);
+    ProbeOrchestrator probe(backend, ctrl, storage);
+    MockDisplayCanvas canvas;
+    UiEngine ui(canvas, ctrl, homing, probe, storage);
+
+    SafetyInputsSnapshot safety {};
+    auto tick = [&](uint32_t nowMs) {
+        ctrl.update(safety);
+        homing.update(safety);
+        probe.update(safety);
+        ui.render(nowMs);
+    };
+    auto send = [&](InputEvent ev, uint32_t nowMs) {
+        ui.handleEvent(ev, nowMs);
+        tick(nowMs);
+    };
+
+    tick(0);
+
+    // Trigger Lift homing failure -> OLED shows failure toast and ABS mode reports "Lift not homed"
+    ASSERT_EQ(homing.startHomeAxis(AxisId::Lift), BlockReason::None);
+    tick(10);
+    ASSERT_TRUE(homing.isActive());
+    backend.finishHoming(AxisId::Lift, false);
+    tick(20);
+    ASSERT_FALSE(homing.isActive());
+    ASSERT_FALSE(backend.isHomed(AxisId::Lift));
+    ASSERT_TRUE(canvas.containsText("Lift homing failed"));
+
+    // Try switching Mode -> ABS -> "Lift not homed"
+    send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 30);
+    send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 1, 0}, 40); // Mode: REL
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 50);
+    ASSERT_TRUE(canvas.containsText("Lift not homed"));
+
+    // Successful Lift homing -> OLED shows "Homing OK!" and Mode switches cleanly to ABS
+    ASSERT_EQ(homing.startHomeAxis(AxisId::Lift), BlockReason::None);
+    tick(60);
+    backend.finishHoming(AxisId::Lift, true);
+    tick(70);
+    ASSERT_TRUE(canvas.containsText("Homing OK!"));
+    send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 80);
+    ASSERT_EQ(ctrl.snapshot().controlMode, ControlMode::Absolute);
+    ASSERT_TRUE(canvas.containsText("Mode -> ABS"));
+}
+
 } // namespace
 
 int main() {
@@ -630,6 +717,7 @@ int main() {
     testUiEngineWifiSubmenuFlow();
     testInputTestDiagnosticsMenu();
     testSetupWizardFirstBootAndResetFlow();
+    testHomingResultToastsAndAxisSpecificAbsError();
 
     std::printf("Phase 6 host tests: %d run, %d failed\n", gTestsRun, gTestsFailed);
     return (gTestsFailed == 0) ? 0 : 1;

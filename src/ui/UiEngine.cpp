@@ -473,10 +473,12 @@ std::vector<UiEngine::MenuActionItem> UiEngine::buildTopMenuItems(uint32_t nowMs
     });
     items.push_back({
         std::string("Mode: ") + controlModeToString(snap.controlMode),
-        [this, nowMs]() {
+        [this, snap, nowMs]() {
             ControlMode mode = ControlMode::Relative;
             const BlockReason r = controller_.toggleControlMode(&mode);
-            if (r != BlockReason::None) {
+            if (r == BlockReason::AxisNotHomed) {
+                showToast(std::string(axisIdToString(snap.activeAxis)) + " not homed", nowMs);
+            } else if (r != BlockReason::None) {
                 showToast(blockReasonToString(r), nowMs);
             } else {
                 showToast(std::string("Mode -> ") + controlModeToString(mode), nowMs);
@@ -1030,12 +1032,35 @@ void UiEngine::render(uint32_t nowMs) {
     const HomingStatus homing = homing_.status();
     const ProbeStatus probe = probe_.status();
 
+    const bool homingActive = homing_.isActive();
+    const bool probeActive = probe_.isActive();
+    if (wasHomingActive_ && !homingActive) {
+        if (homing.state == HomingSequenceState::Succeeded) {
+            showToast("Homing OK!", nowMs);
+        } else if (homing.state == HomingSequenceState::Failed) {
+            showToast(homing.message.empty() ? "Homing failed!" : homing.message, nowMs);
+        } else if (homing.state == HomingSequenceState::Aborted) {
+            showToast(homing.message.empty() ? "Homing aborted" : homing.message, nowMs);
+        }
+    }
+    if (wasProbeActive_ && !probeActive) {
+        if (probe.stage == ProbeStage::Succeeded) {
+            showToast("Probe OK!", nowMs);
+        } else if (probe.stage == ProbeStage::Failed) {
+            showToast(probe.message.empty() ? "Probe failed!" : probe.message, nowMs);
+        } else if (probe.stage == ProbeStage::Aborted) {
+            showToast(probe.message.empty() ? "Probe aborted" : probe.message, nowMs);
+        }
+    }
+    wasHomingActive_ = homingActive;
+    wasProbeActive_ = probeActive;
+
     if (!snap.recalibratePromptPending) {
         recalPromptHandled_ = false;
     } else if (screen_ == UiScreen::MainOperating &&
                snap.state == SystemState::Idle &&
-               !homing_.isActive() &&
-               !probe_.isActive() &&
+               !homingActive &&
+               !probeActive &&
                !recalPromptHandled_) {
         enterScreen(UiScreen::RecalibratePrompt, 0);
     }

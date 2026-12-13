@@ -183,6 +183,7 @@ bool AxisManager::begin(const SystemConfig& cfg) {
 
     liftParams_ = {cfg.lift.jogVelocityMmS, cfg.lift.moveVelocityMmS, cfg.lift.accelMmS2, cfg.lift.decelMmS2};
     fenceParams_ = {cfg.fence.jogVelocityMmS, cfg.fence.moveVelocityMmS, cfg.fence.accelMmS2, cfg.fence.decelMmS2};
+    liftHomingStrategy_ = cfg.lift.homing.strategy;
 
     liftHoming_ = std::make_unique<Stepper::ESP32::Homing>(
         makeHomingConfig(cfg.lift.homing, cfg.lift.accelMmS2, cfg.lift.decelMmS2));
@@ -336,6 +337,26 @@ bool AxisManager::startHoming(AxisId id, Stepper::ESP32::Homing::HomingCallback 
     auto* h = homingFor(id);
     if (!a || !h) {
         return false;
+    }
+    if (id == AxisId::Lift &&
+        (liftHomingStrategy_ == HomingStrategy::MinThenMax ||
+         liftHomingStrategy_ == HomingStrategy::MaxThenMin)) {
+        auto wrappedCb = [this, cb = std::move(callback)](bool success) mutable {
+            if (success) {
+                if (auto* liftAxis = axis(AxisId::Lift)) {
+                    const auto norm = normalizeMaxZeroRange(
+                        liftAxis->getMinLimit(),
+                        liftAxis->getMaxLimit(),
+                        liftAxis->getPositionMm());
+                    liftAxis->setLimits(norm.minMm, norm.maxMm);
+                    liftAxis->setPositionMm(norm.posMm);
+                }
+            }
+            if (cb) {
+                cb(success);
+            }
+        };
+        return h->homeAsync(*a, std::move(wrappedCb));
     }
     return h->homeAsync(*a, std::move(callback));
 }

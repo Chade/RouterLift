@@ -161,6 +161,8 @@ private:
     uint32_t lastSpindleBlockMs_ = 0;
     bool hasSpindleBlock_ = false;
     bool recalPromptHandled_ = false;
+    bool wasHomingActive_ = false;
+    bool wasProbeActive_ = false;
 
     // NumberEditor state
     std::string editorTitle_;

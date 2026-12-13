@@ -350,8 +350,10 @@ void testProbeOrchestratorHappyPathAndErrors() {
 
     // Simulate recalibration prompt pending prior to probing
     ASSERT_EQ(ctrl.goToToolChangePosition(), BlockReason::None);
-    backend.finishMove(AxisId::Lift);
-    tickAll(ctrl, homing, probe, safety);
+    while (backend.isMoving(AxisId::Lift)) {
+        backend.finishMove(AxisId::Lift);
+        tickAll(ctrl, homing, probe, safety);
+    }
     ASSERT_TRUE(ctrl.snapshot().recalibratePromptPending);
 
     // 3. Full 8-step two-stage auto-probe happy path
@@ -382,9 +384,9 @@ void testProbeOrchestratorHappyPathAndErrors() {
     ASSERT_NEAR(probe.status().stage1ContactMachMm, -12.0f, 1e-4f);
     ASSERT_EQ(probe.status().stage, ProbeStage::RetractingBetweenStages);
 
-    // Step 4: Backoff (-3.0 mm -> -15.0 mm) and probe releases
+    // Step 4: Backoff (-probe.backoffMm from -12.0 mm) and probe releases
     backend.finishMove(AxisId::Lift);
-    ASSERT_NEAR(backend.lift.posMm, -15.0f, 1e-4f);
+    ASSERT_NEAR(backend.lift.posMm, -12.0f - storage.getConfig().probe.backoffMm, 1e-4f);
     safety.probeTriggered = false;
     tickAll(ctrl, homing, probe, safety);
     ASSERT_EQ(probe.status().stage, ProbeStage::Stage2SlowApproach);

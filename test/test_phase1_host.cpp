@@ -374,7 +374,8 @@ void testStorageManagerLifecycle() {
         SystemConfig invalid = mgr.getConfig();
         invalid.lift.homing.backoffMm = -1.0f;
         ASSERT_FALSE(mgr.updateConfig(invalid).ok);
-        ASSERT_EQ(mgr.getConfig().lift.homing.backoffMm, 2.0f);
+        ASSERT_EQ(mgr.getConfig().lift.homing.backoffMm,
+                  SystemConfig::makeDefaults().lift.homing.backoffMm);
 
         // Atomic write failure rolls back in-memory state
         fs.failNextWrite = true;
