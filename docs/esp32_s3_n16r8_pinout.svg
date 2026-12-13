@@ -1,0 +1,473 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">
+<defs>
+  <style>
+    text { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+    .mono { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
+  </style>
+  <linearGradient id="pcbGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#172030"/>
+    <stop offset="100%" stop-color="#0f172a"/>
+  </linearGradient>
+  <linearGradient id="shieldGrad" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#94a3b8"/>
+    <stop offset="50%" stop-color="#64748b"/>
+    <stop offset="100%" stop-color="#475569"/>
+  </linearGradient>
+</defs>
+<rect x="0" y="0" width="1600" height="1200" fill="#090d16"/>
+<text x="800" y="46" text-anchor="middle" fill="#f8fafc" font-size="28" font-weight="700">RouterLift — ESP32-S3-DevKitC-1 (N16R8, 44-Pin) Pinout</text>
+<text x="800" y="76" text-anchor="middle" fill="#94a3b8" font-size="15">Top View (Antenna UP, USB Ports DOWN)  |  Defaults from src/storage/Types.hpp (Configurable via /config.json)</text>
+<rect x="590" y="128" width="420" height="854" rx="18" fill="url(#pcbGrad)" stroke="#334155" stroke-width="3"/>
+<circle cx="608" cy="146" r="6" fill="#090d16" stroke="#ca8a04" stroke-width="2"/>
+<circle cx="992" cy="146" r="6" fill="#090d16" stroke="#ca8a04" stroke-width="2"/>
+<circle cx="608" cy="964" r="6" fill="#090d16" stroke="#ca8a04" stroke-width="2"/>
+<circle cx="992" cy="964" r="6" fill="#090d16" stroke="#ca8a04" stroke-width="2"/>
+<rect x="668" y="116" width="264" height="68" rx="6" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+<path d="M728,170 V140 H760 V162 H792 V140 H824 V162 H856 V140 H872" fill="none" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/>
+<rect x="668" y="184" width="264" height="225" rx="6" fill="url(#shieldGrad)" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="800" y="276" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="700">ESP32-S3-WROOM-1</text>
+<text x="800" y="300" text-anchor="middle" fill="#1e293b" font-size="12.5" font-weight="700">N16R8 (16MB Flash / 8MB PSRAM)</text>
+<text x="800" y="330" text-anchor="middle" fill="#1e293b" font-size="12">OPI PSRAM uses GPIO33..37</text>
+<text x="800" y="470" text-anchor="middle" fill="#64748b" font-size="13" font-weight="700">ESP32-S3-DevKitC-1</text>
+<text x="800" y="492" text-anchor="middle" fill="#475569" font-size="11">24 Safe GPIOs Assigned  |  1 Spare (GPIO18)</text>
+<rect x="782" y="545" width="36" height="24" rx="4" fill="#1e293b" stroke="#ec4899" stroke-width="2"/>
+<circle cx="800" cy="557" r="6" fill="#ec4899"/>
+<text x="800" y="586" text-anchor="middle" fill="#f9a8d4" font-size="11" font-weight="700">WS2812 RGB (GPIO48)</text>
+<rect x="706" y="750" width="64" height="32" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+<circle cx="738" cy="766" r="8" fill="#cbd5e1"/>
+<text x="738" y="798" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="700">RST</text>
+<rect x="830" y="750" width="64" height="32" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+<circle cx="862" cy="766" r="8" fill="#cbd5e1"/>
+<text x="862" y="798" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="700">BOOT (0)</text>
+<rect x="694" y="946" width="72" height="44" rx="6" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="730" y="968" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">USB</text>
+<text x="730" y="1008" text-anchor="middle" fill="#94a3b8" font-size="11">Native (19/20)</text>
+<rect x="834" y="946" width="72" height="44" rx="6" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="870" y="968" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">UART</text>
+<text x="870" y="1008" text-anchor="middle" fill="#94a3b8" font-size="11">Bridge (43/44)</text>
+<text x="628" y="160" fill="#eab308" font-size="13" font-weight="700">J1</text>
+<text x="958" y="160" fill="#eab308" font-size="13" font-weight="700">J3</text>
+<line x1="484" y1="180" x2="605" y2="180" stroke="#ef4444" stroke-width="2"/>
+<circle cx="612" cy="180" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="184" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">3V3</text>
+<text x="594" y="176" text-anchor="end" fill="#64748b" class="mono" font-size="10">1</text>
+<rect x="34" y="166" width="450" height="28" rx="6" fill="#7f1d1d" stroke="#ef4444" stroke-width="1.6"/>
+<rect x="412" y="170" width="68" height="20" rx="4" fill="#090d16" stroke="#ef4444" stroke-width="1"/>
+<text x="446" y="184" text-anchor="middle" fill="#fee2e2" class="mono" font-size="11" font-weight="700">PWR</text>
+<text x="44" y="184" fill="#fee2e2" class="mono" font-size="12.5" font-weight="700">3.3V Supply Out</text>
+<text x="404" y="184" text-anchor="end" fill="#cbd5e1" font-size="11">Max ~500mA regulator</text>
+<line x1="484" y1="215" x2="605" y2="215" stroke="#ef4444" stroke-width="2"/>
+<circle cx="612" cy="215" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="219" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">3V3</text>
+<text x="594" y="211" text-anchor="end" fill="#64748b" class="mono" font-size="10">2</text>
+<rect x="34" y="201" width="450" height="28" rx="6" fill="#7f1d1d" stroke="#ef4444" stroke-width="1.6"/>
+<rect x="412" y="205" width="68" height="20" rx="4" fill="#090d16" stroke="#ef4444" stroke-width="1"/>
+<text x="446" y="219" text-anchor="middle" fill="#fee2e2" class="mono" font-size="11" font-weight="700">PWR</text>
+<text x="44" y="219" fill="#fee2e2" class="mono" font-size="12.5" font-weight="700">3.3V Supply Out</text>
+<text x="404" y="219" text-anchor="end" fill="#cbd5e1" font-size="11">Logic / OLED / pull-ups</text>
+<line x1="484" y1="250" x2="605" y2="250" stroke="#64748b" stroke-width="2"/>
+<circle cx="612" cy="250" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="254" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">RST</text>
+<text x="594" y="246" text-anchor="end" fill="#64748b" class="mono" font-size="10">3</text>
+<rect x="34" y="236" width="450" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+<rect x="412" y="240" width="68" height="20" rx="4" fill="#090d16" stroke="#64748b" stroke-width="1"/>
+<text x="446" y="254" text-anchor="middle" fill="#cbd5e1" class="mono" font-size="11" font-weight="700">EN</text>
+<text x="44" y="254" fill="#cbd5e1" class="mono" font-size="12.5" font-weight="700">Chip Enable / Reset</text>
+<text x="404" y="254" text-anchor="end" fill="#cbd5e1" font-size="11">Active-LOW reset input</text>
+<line x1="484" y1="285" x2="605" y2="285" stroke="#f59e0b" stroke-width="2"/>
+<circle cx="612" cy="285" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="289" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">4</text>
+<text x="594" y="281" text-anchor="end" fill="#64748b" class="mono" font-size="10">4</text>
+<rect x="34" y="271" width="450" height="28" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+<rect x="412" y="275" width="68" height="20" rx="4" fill="#090d16" stroke="#f59e0b" stroke-width="1"/>
+<text x="446" y="289" text-anchor="middle" fill="#fef3c7" class="mono" font-size="11" font-weight="700">GPIO4</text>
+<text x="44" y="289" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_STEP</text>
+<text x="404" y="289" text-anchor="end" fill="#cbd5e1" font-size="11">Lift stepper STEP pulse</text>
+<line x1="484" y1="320" x2="605" y2="320" stroke="#f59e0b" stroke-width="2"/>
+<circle cx="612" cy="320" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="324" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">5</text>
+<text x="594" y="316" text-anchor="end" fill="#64748b" class="mono" font-size="10">5</text>
+<rect x="34" y="306" width="450" height="28" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+<rect x="412" y="310" width="68" height="20" rx="4" fill="#090d16" stroke="#f59e0b" stroke-width="1"/>
+<text x="446" y="324" text-anchor="middle" fill="#fef3c7" class="mono" font-size="11" font-weight="700">GPIO5</text>
+<text x="44" y="324" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_DIR</text>
+<text x="404" y="324" text-anchor="end" fill="#cbd5e1" font-size="11">Lift stepper DIR signal</text>
+<line x1="484" y1="355" x2="605" y2="355" stroke="#f59e0b" stroke-width="2"/>
+<circle cx="612" cy="355" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="359" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">6</text>
+<text x="594" y="351" text-anchor="end" fill="#64748b" class="mono" font-size="10">6</text>
+<rect x="34" y="341" width="450" height="28" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+<rect x="412" y="345" width="68" height="20" rx="4" fill="#090d16" stroke="#f59e0b" stroke-width="1"/>
+<text x="446" y="359" text-anchor="middle" fill="#fef3c7" class="mono" font-size="11" font-weight="700">GPIO6</text>
+<text x="44" y="359" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_EN</text>
+<text x="404" y="359" text-anchor="end" fill="#cbd5e1" font-size="11">Lift EN (or shared EN)</text>
+<line x1="484" y1="390" x2="605" y2="390" stroke="#22c55e" stroke-width="2"/>
+<circle cx="612" cy="390" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="394" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">7</text>
+<text x="594" y="386" text-anchor="end" fill="#64748b" class="mono" font-size="10">7</text>
+<rect x="34" y="376" width="450" height="28" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.6"/>
+<rect x="412" y="380" width="68" height="20" rx="4" fill="#090d16" stroke="#22c55e" stroke-width="1"/>
+<text x="446" y="394" text-anchor="middle" fill="#dcfce7" class="mono" font-size="11" font-weight="700">GPIO7</text>
+<text x="44" y="394" fill="#dcfce7" class="mono" font-size="12.5" font-weight="700">ENC_SW</text>
+<text x="404" y="394" text-anchor="end" fill="#cbd5e1" font-size="11">Encoder pushbutton</text>
+<line x1="484" y1="425" x2="605" y2="425" stroke="#f59e0b" stroke-width="2"/>
+<circle cx="612" cy="425" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="429" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">15</text>
+<text x="594" y="421" text-anchor="end" fill="#64748b" class="mono" font-size="10">8</text>
+<rect x="34" y="411" width="450" height="28" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+<rect x="412" y="415" width="68" height="20" rx="4" fill="#090d16" stroke="#f59e0b" stroke-width="1"/>
+<text x="446" y="429" text-anchor="middle" fill="#fef3c7" class="mono" font-size="11" font-weight="700">GPIO15</text>
+<text x="44" y="429" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_ENDSTOP_MIN</text>
+<text x="404" y="429" text-anchor="end" fill="#cbd5e1" font-size="11">Lift Min limit switch</text>
+<line x1="484" y1="460" x2="605" y2="460" stroke="#f59e0b" stroke-width="2"/>
+<circle cx="612" cy="460" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="464" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">16</text>
+<text x="594" y="456" text-anchor="end" fill="#64748b" class="mono" font-size="10">9</text>
+<rect x="34" y="446" width="450" height="28" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+<rect x="412" y="450" width="68" height="20" rx="4" fill="#090d16" stroke="#f59e0b" stroke-width="1"/>
+<text x="446" y="464" text-anchor="middle" fill="#fef3c7" class="mono" font-size="11" font-weight="700">GPIO16</text>
+<text x="44" y="464" fill="#fef3c7" class="mono" font-size="12.5" font-weight="700">LIFT_ENDSTOP_MAX</text>
+<text x="404" y="464" text-anchor="end" fill="#cbd5e1" font-size="11">Lift Max limit switch</text>
+<line x1="484" y1="495" x2="605" y2="495" stroke="#38bdf8" stroke-width="2"/>
+<circle cx="612" cy="495" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="499" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">17</text>
+<text x="594" y="491" text-anchor="end" fill="#64748b" class="mono" font-size="10">10</text>
+<rect x="34" y="481" width="450" height="28" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.6"/>
+<rect x="412" y="485" width="68" height="20" rx="4" fill="#090d16" stroke="#38bdf8" stroke-width="1"/>
+<text x="446" y="499" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO17</text>
+<text x="44" y="499" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">FENCE_ENDSTOP_MIN</text>
+<text x="404" y="499" text-anchor="end" fill="#cbd5e1" font-size="11">Fence Min limit switch</text>
+<line x1="484" y1="530" x2="605" y2="530" stroke="#38bdf8" stroke-width="2"/>
+<circle cx="612" cy="530" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="534" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">18</text>
+<text x="594" y="526" text-anchor="end" fill="#64748b" class="mono" font-size="10">11</text>
+<rect x="34" y="516" width="450" height="28" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.6"/>
+<rect x="412" y="520" width="68" height="20" rx="4" fill="#090d16" stroke="#38bdf8" stroke-width="1"/>
+<text x="446" y="534" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO18</text>
+<text x="44" y="534" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">SPARE (FENCE_MAX)</text>
+<text x="404" y="534" text-anchor="end" fill="#cbd5e1" font-size="11">Unassigned (-1) by def.</text>
+<line x1="484" y1="565" x2="605" y2="565" stroke="#a855f7" stroke-width="2"/>
+<circle cx="612" cy="565" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="569" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">8</text>
+<text x="594" y="561" text-anchor="end" fill="#64748b" class="mono" font-size="10">12</text>
+<rect x="34" y="551" width="450" height="28" rx="6" fill="#3b0764" stroke="#a855f7" stroke-width="1.6"/>
+<rect x="412" y="555" width="68" height="20" rx="4" fill="#090d16" stroke="#a855f7" stroke-width="1"/>
+<text x="446" y="569" text-anchor="middle" fill="#f3e8ff" class="mono" font-size="11" font-weight="700">GPIO8</text>
+<text x="44" y="569" fill="#f3e8ff" class="mono" font-size="12.5" font-weight="700">OLED_SDA</text>
+<text x="404" y="569" text-anchor="end" fill="#cbd5e1" font-size="11">I2C Data (128x64 OLED)</text>
+<line x1="484" y1="600" x2="605" y2="600" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="612" cy="600" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="604" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">3</text>
+<text x="594" y="596" text-anchor="end" fill="#64748b" class="mono" font-size="10">13</text>
+<rect x="34" y="586" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="412" y="590" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="446" y="604" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO3</text>
+<text x="44" y="604" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">CAUTION (Strapping)</text>
+<text x="404" y="604" text-anchor="end" fill="#cbd5e1" font-size="11">JTAG strap — unassigned</text>
+<line x1="484" y1="635" x2="605" y2="635" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="612" cy="635" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="639" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">46</text>
+<text x="594" y="631" text-anchor="end" fill="#64748b" class="mono" font-size="10">14</text>
+<rect x="34" y="621" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="412" y="625" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="446" y="639" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO46</text>
+<text x="44" y="639" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">AVOID (Boot Strap)</text>
+<text x="404" y="639" text-anchor="end" fill="#cbd5e1" font-size="11">Must stay LOW at boot</text>
+<line x1="484" y1="670" x2="605" y2="670" stroke="#a855f7" stroke-width="2"/>
+<circle cx="612" cy="670" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="674" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">9</text>
+<text x="594" y="666" text-anchor="end" fill="#64748b" class="mono" font-size="10">15</text>
+<rect x="34" y="656" width="450" height="28" rx="6" fill="#3b0764" stroke="#a855f7" stroke-width="1.6"/>
+<rect x="412" y="660" width="68" height="20" rx="4" fill="#090d16" stroke="#a855f7" stroke-width="1"/>
+<text x="446" y="674" text-anchor="middle" fill="#f3e8ff" class="mono" font-size="11" font-weight="700">GPIO9</text>
+<text x="44" y="674" fill="#f3e8ff" class="mono" font-size="12.5" font-weight="700">OLED_SCL</text>
+<text x="404" y="674" text-anchor="end" fill="#cbd5e1" font-size="11">I2C Clock (400 kHz)</text>
+<line x1="484" y1="705" x2="605" y2="705" stroke="#38bdf8" stroke-width="2"/>
+<circle cx="612" cy="705" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="709" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">10</text>
+<text x="594" y="701" text-anchor="end" fill="#64748b" class="mono" font-size="10">16</text>
+<rect x="34" y="691" width="450" height="28" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.6"/>
+<rect x="412" y="695" width="68" height="20" rx="4" fill="#090d16" stroke="#38bdf8" stroke-width="1"/>
+<text x="446" y="709" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO10</text>
+<text x="44" y="709" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">FENCE_STEP</text>
+<text x="404" y="709" text-anchor="end" fill="#cbd5e1" font-size="11">Fence stepper STEP pulse</text>
+<line x1="484" y1="740" x2="605" y2="740" stroke="#38bdf8" stroke-width="2"/>
+<circle cx="612" cy="740" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="744" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">11</text>
+<text x="594" y="736" text-anchor="end" fill="#64748b" class="mono" font-size="10">17</text>
+<rect x="34" y="726" width="450" height="28" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.6"/>
+<rect x="412" y="730" width="68" height="20" rx="4" fill="#090d16" stroke="#38bdf8" stroke-width="1"/>
+<text x="446" y="744" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO11</text>
+<text x="44" y="744" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">FENCE_DIR</text>
+<text x="404" y="744" text-anchor="end" fill="#cbd5e1" font-size="11">Fence stepper DIR signal</text>
+<line x1="484" y1="775" x2="605" y2="775" stroke="#38bdf8" stroke-width="2"/>
+<circle cx="612" cy="775" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="779" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">12</text>
+<text x="594" y="771" text-anchor="end" fill="#64748b" class="mono" font-size="10">18</text>
+<rect x="34" y="761" width="450" height="28" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.6"/>
+<rect x="412" y="765" width="68" height="20" rx="4" fill="#090d16" stroke="#38bdf8" stroke-width="1"/>
+<text x="446" y="779" text-anchor="middle" fill="#e0f2fe" class="mono" font-size="11" font-weight="700">GPIO12</text>
+<text x="44" y="779" fill="#e0f2fe" class="mono" font-size="12.5" font-weight="700">FENCE_EN</text>
+<text x="404" y="779" text-anchor="end" fill="#cbd5e1" font-size="11">Fence EN (opt./shared)</text>
+<line x1="484" y1="810" x2="605" y2="810" stroke="#22c55e" stroke-width="2"/>
+<circle cx="612" cy="810" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="814" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">13</text>
+<text x="594" y="806" text-anchor="end" fill="#64748b" class="mono" font-size="10">19</text>
+<rect x="34" y="796" width="450" height="28" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.6"/>
+<rect x="412" y="800" width="68" height="20" rx="4" fill="#090d16" stroke="#22c55e" stroke-width="1"/>
+<text x="446" y="814" text-anchor="middle" fill="#dcfce7" class="mono" font-size="11" font-weight="700">GPIO13</text>
+<text x="44" y="814" fill="#dcfce7" class="mono" font-size="12.5" font-weight="700">BTN_MENU_BACK</text>
+<text x="404" y="814" text-anchor="end" fill="#cbd5e1" font-size="11">Menu / Back / Abort btn</text>
+<line x1="484" y1="845" x2="605" y2="845" stroke="#22c55e" stroke-width="2"/>
+<circle cx="612" cy="845" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="849" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">14</text>
+<text x="594" y="841" text-anchor="end" fill="#64748b" class="mono" font-size="10">20</text>
+<rect x="34" y="831" width="450" height="28" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.6"/>
+<rect x="412" y="835" width="68" height="20" rx="4" fill="#090d16" stroke="#22c55e" stroke-width="1"/>
+<text x="446" y="849" text-anchor="middle" fill="#dcfce7" class="mono" font-size="11" font-weight="700">GPIO14</text>
+<text x="44" y="849" fill="#dcfce7" class="mono" font-size="12.5" font-weight="700">BTN_AXIS_SWAP</text>
+<text x="404" y="849" text-anchor="end" fill="#cbd5e1" font-size="11">Axis switch button (opt.)</text>
+<line x1="484" y1="880" x2="605" y2="880" stroke="#ef4444" stroke-width="2"/>
+<circle cx="612" cy="880" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="884" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">5V</text>
+<text x="594" y="876" text-anchor="end" fill="#64748b" class="mono" font-size="10">21</text>
+<rect x="34" y="866" width="450" height="28" rx="6" fill="#7f1d1d" stroke="#ef4444" stroke-width="1.6"/>
+<rect x="412" y="870" width="68" height="20" rx="4" fill="#090d16" stroke="#ef4444" stroke-width="1"/>
+<text x="446" y="884" text-anchor="middle" fill="#fee2e2" class="mono" font-size="11" font-weight="700">PWR</text>
+<text x="44" y="884" fill="#fee2e2" class="mono" font-size="12.5" font-weight="700">5V Power In / Out</text>
+<text x="404" y="884" text-anchor="end" fill="#cbd5e1" font-size="11">5V rail (USB or PSU)</text>
+<line x1="484" y1="915" x2="605" y2="915" stroke="#64748b" stroke-width="2"/>
+<circle cx="612" cy="915" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="626" y="919" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">G</text>
+<text x="594" y="911" text-anchor="end" fill="#64748b" class="mono" font-size="10">22</text>
+<rect x="34" y="901" width="450" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+<rect x="412" y="905" width="68" height="20" rx="4" fill="#090d16" stroke="#64748b" stroke-width="1"/>
+<text x="446" y="919" text-anchor="middle" fill="#cbd5e1" class="mono" font-size="11" font-weight="700">GND</text>
+<text x="44" y="919" fill="#cbd5e1" class="mono" font-size="12.5" font-weight="700">Ground (0V)</text>
+<text x="404" y="919" text-anchor="end" fill="#cbd5e1" font-size="11">Common reference</text>
+<line x1="995" y1="180" x2="1106" y2="180" stroke="#64748b" stroke-width="2"/>
+<circle cx="988" cy="180" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="184" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">G</text>
+<text x="1006" y="176" fill="#64748b" class="mono" font-size="10">1</text>
+<rect x="1106" y="166" width="450" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+<rect x="1110" y="170" width="68" height="20" rx="4" fill="#090d16" stroke="#64748b" stroke-width="1"/>
+<text x="1144" y="184" text-anchor="middle" fill="#cbd5e1" class="mono" font-size="11" font-weight="700">GND</text>
+<text x="1188" y="184" fill="#cbd5e1" class="mono" font-size="12.5" font-weight="700">Ground (0V)</text>
+<text x="1546" y="184" text-anchor="end" fill="#cbd5e1" font-size="11">Common reference</text>
+<line x1="995" y1="215" x2="1106" y2="215" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="215" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="219" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">TX</text>
+<text x="1006" y="211" fill="#64748b" class="mono" font-size="10">2</text>
+<rect x="1106" y="201" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="205" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="219" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO43</text>
+<text x="1188" y="219" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">RESERVED (U0TXD)</text>
+<text x="1546" y="219" text-anchor="end" fill="#cbd5e1" font-size="11">USB-UART bridge TX</text>
+<line x1="995" y1="250" x2="1106" y2="250" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="250" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="254" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">RX</text>
+<text x="1006" y="246" fill="#64748b" class="mono" font-size="10">3</text>
+<rect x="1106" y="236" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="240" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="254" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO44</text>
+<text x="1188" y="254" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">RESERVED (U0RXD)</text>
+<text x="1546" y="254" text-anchor="end" fill="#cbd5e1" font-size="11">USB-UART bridge RX</text>
+<line x1="995" y1="285" x2="1106" y2="285" stroke="#22c55e" stroke-width="2"/>
+<circle cx="988" cy="285" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="289" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">1</text>
+<text x="1006" y="281" fill="#64748b" class="mono" font-size="10">4</text>
+<rect x="1106" y="271" width="450" height="28" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.6"/>
+<rect x="1110" y="275" width="68" height="20" rx="4" fill="#090d16" stroke="#22c55e" stroke-width="1"/>
+<text x="1144" y="289" text-anchor="middle" fill="#dcfce7" class="mono" font-size="11" font-weight="700">GPIO1</text>
+<text x="1188" y="289" fill="#dcfce7" class="mono" font-size="12.5" font-weight="700">ENC_A</text>
+<text x="1546" y="289" text-anchor="end" fill="#cbd5e1" font-size="11">Rotary encoder channel A</text>
+<line x1="995" y1="320" x2="1106" y2="320" stroke="#22c55e" stroke-width="2"/>
+<circle cx="988" cy="320" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="324" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">2</text>
+<text x="1006" y="316" fill="#64748b" class="mono" font-size="10">5</text>
+<rect x="1106" y="306" width="450" height="28" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.6"/>
+<rect x="1110" y="310" width="68" height="20" rx="4" fill="#090d16" stroke="#22c55e" stroke-width="1"/>
+<text x="1144" y="324" text-anchor="middle" fill="#dcfce7" class="mono" font-size="11" font-weight="700">GPIO2</text>
+<text x="1188" y="324" fill="#dcfce7" class="mono" font-size="12.5" font-weight="700">ENC_B</text>
+<text x="1546" y="324" text-anchor="end" fill="#cbd5e1" font-size="11">Rotary encoder channel B</text>
+<line x1="995" y1="355" x2="1106" y2="355" stroke="#ec4899" stroke-width="2"/>
+<circle cx="988" cy="355" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="359" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">42</text>
+<text x="1006" y="351" fill="#64748b" class="mono" font-size="10">6</text>
+<rect x="1106" y="341" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
+<rect x="1110" y="345" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
+<text x="1144" y="359" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO42</text>
+<text x="1188" y="359" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_AXIS_SWAP</text>
+<text x="1546" y="359" text-anchor="end" fill="#cbd5e1" font-size="11">Axis button LED (opt.)</text>
+<line x1="995" y1="390" x2="1106" y2="390" stroke="#ec4899" stroke-width="2"/>
+<circle cx="988" cy="390" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="394" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">41</text>
+<text x="1006" y="386" fill="#64748b" class="mono" font-size="10">7</text>
+<rect x="1106" y="376" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
+<rect x="1110" y="380" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
+<text x="1144" y="394" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO41</text>
+<text x="1188" y="394" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_MENU_BACK</text>
+<text x="1546" y="394" text-anchor="end" fill="#cbd5e1" font-size="11">Menu/Back button LED</text>
+<line x1="995" y1="425" x2="1106" y2="425" stroke="#fb7185" stroke-width="2"/>
+<circle cx="988" cy="425" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="429" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">40</text>
+<text x="1006" y="421" fill="#64748b" class="mono" font-size="10">8</text>
+<rect x="1106" y="411" width="450" height="28" rx="6" fill="#4c0519" stroke="#fb7185" stroke-width="1.6"/>
+<rect x="1110" y="415" width="68" height="20" rx="4" fill="#090d16" stroke="#fb7185" stroke-width="1"/>
+<text x="1144" y="429" text-anchor="middle" fill="#ffe4e6" class="mono" font-size="11" font-weight="700">GPIO40</text>
+<text x="1188" y="429" fill="#ffe4e6" class="mono" font-size="12.5" font-weight="700">SPINDLE_RUN_IN</text>
+<text x="1546" y="429" text-anchor="end" fill="#cbd5e1" font-size="11">Spindle sensor input</text>
+<line x1="995" y1="460" x2="1106" y2="460" stroke="#fb7185" stroke-width="2"/>
+<circle cx="988" cy="460" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="464" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">39</text>
+<text x="1006" y="456" fill="#64748b" class="mono" font-size="10">9</text>
+<rect x="1106" y="446" width="450" height="28" rx="6" fill="#4c0519" stroke="#fb7185" stroke-width="1.6"/>
+<rect x="1110" y="450" width="68" height="20" rx="4" fill="#090d16" stroke="#fb7185" stroke-width="1"/>
+<text x="1144" y="464" text-anchor="middle" fill="#ffe4e6" class="mono" font-size="11" font-weight="700">GPIO39</text>
+<text x="1188" y="464" fill="#ffe4e6" class="mono" font-size="12.5" font-weight="700">PROBE_IN</text>
+<text x="1546" y="464" text-anchor="end" fill="#cbd5e1" font-size="11">Tool-length touch block</text>
+<line x1="995" y1="495" x2="1106" y2="495" stroke="#ec4899" stroke-width="2"/>
+<circle cx="988" cy="495" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="499" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">38</text>
+<text x="1006" y="491" fill="#64748b" class="mono" font-size="10">10</text>
+<rect x="1106" y="481" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
+<rect x="1110" y="485" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
+<text x="1144" y="499" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO38</text>
+<text x="1188" y="499" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_SPINDLE_WARN</text>
+<text x="1546" y="499" text-anchor="end" fill="#cbd5e1" font-size="11">Spindle warn (v1.1 RGB)</text>
+<line x1="995" y1="530" x2="1106" y2="530" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="530" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="534" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">37</text>
+<text x="1006" y="526" fill="#64748b" class="mono" font-size="10">11</text>
+<rect x="1106" y="516" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="520" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="534" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO37</text>
+<text x="1188" y="534" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">BLOCKED (OPI PSRAM)</text>
+<text x="1546" y="534" text-anchor="end" fill="#cbd5e1" font-size="11">N16R8 Octal PSRAM DQS</text>
+<line x1="995" y1="565" x2="1106" y2="565" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="565" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="569" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">36</text>
+<text x="1006" y="561" fill="#64748b" class="mono" font-size="10">12</text>
+<rect x="1106" y="551" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="555" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="569" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO36</text>
+<text x="1188" y="569" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">BLOCKED (OPI PSRAM)</text>
+<text x="1546" y="569" text-anchor="end" fill="#cbd5e1" font-size="11">N16R8 Octal PSRAM IO7</text>
+<line x1="995" y1="600" x2="1106" y2="600" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="600" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="604" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">35</text>
+<text x="1006" y="596" fill="#64748b" class="mono" font-size="10">13</text>
+<rect x="1106" y="586" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="590" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="604" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO35</text>
+<text x="1188" y="604" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">BLOCKED (OPI PSRAM)</text>
+<text x="1546" y="604" text-anchor="end" fill="#cbd5e1" font-size="11">N16R8 Octal PSRAM IO6</text>
+<line x1="995" y1="635" x2="1106" y2="635" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="635" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="639" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">0</text>
+<text x="1006" y="631" fill="#64748b" class="mono" font-size="10">14</text>
+<rect x="1106" y="621" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="625" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="639" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO0</text>
+<text x="1188" y="639" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">RESERVED (BOOT)</text>
+<text x="1546" y="639" text-anchor="end" fill="#cbd5e1" font-size="11">Boot strap &amp; button</text>
+<line x1="995" y1="670" x2="1106" y2="670" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="670" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="674" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">45</text>
+<text x="1006" y="666" fill="#64748b" class="mono" font-size="10">15</text>
+<rect x="1106" y="656" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="660" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="674" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO45</text>
+<text x="1188" y="674" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">AVOID (VDD_SPI)</text>
+<text x="1546" y="674" text-anchor="end" fill="#cbd5e1" font-size="11">Must stay LOW at boot</text>
+<line x1="995" y1="705" x2="1106" y2="705" stroke="#ec4899" stroke-width="2"/>
+<circle cx="988" cy="705" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="709" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">48</text>
+<text x="1006" y="701" fill="#64748b" class="mono" font-size="10">16</text>
+<rect x="1106" y="691" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
+<rect x="1110" y="695" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
+<text x="1144" y="709" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO48</text>
+<text x="1188" y="709" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_ONBOARD_RGB</text>
+<text x="1546" y="709" text-anchor="end" fill="#cbd5e1" font-size="11">WS2812 RGB (v1.0 board)</text>
+<line x1="995" y1="740" x2="1106" y2="740" stroke="#ec4899" stroke-width="2"/>
+<circle cx="988" cy="740" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="744" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">47</text>
+<text x="1006" y="736" fill="#64748b" class="mono" font-size="10">17</text>
+<rect x="1106" y="726" width="450" height="28" rx="6" fill="#500724" stroke="#ec4899" stroke-width="1.6"/>
+<rect x="1110" y="730" width="68" height="20" rx="4" fill="#090d16" stroke="#ec4899" stroke-width="1"/>
+<text x="1144" y="744" text-anchor="middle" fill="#fce7f3" class="mono" font-size="11" font-weight="700">GPIO47</text>
+<text x="1188" y="744" fill="#fce7f3" class="mono" font-size="12.5" font-weight="700">LED_STATUS_FAULT</text>
+<text x="1546" y="744" text-anchor="end" fill="#cbd5e1" font-size="11">System status/fault LED</text>
+<line x1="995" y1="775" x2="1106" y2="775" stroke="#fb7185" stroke-width="2"/>
+<circle cx="988" cy="775" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="779" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">21</text>
+<text x="1006" y="771" fill="#64748b" class="mono" font-size="10">18</text>
+<rect x="1106" y="761" width="450" height="28" rx="6" fill="#4c0519" stroke="#fb7185" stroke-width="1.6"/>
+<rect x="1110" y="765" width="68" height="20" rx="4" fill="#090d16" stroke="#fb7185" stroke-width="1"/>
+<text x="1144" y="779" text-anchor="middle" fill="#ffe4e6" class="mono" font-size="11" font-weight="700">GPIO21</text>
+<text x="1188" y="779" fill="#ffe4e6" class="mono" font-size="12.5" font-weight="700">ESTOP_IN</text>
+<text x="1546" y="779" text-anchor="end" fill="#cbd5e1" font-size="11">Emergency Stop ISR input</text>
+<line x1="995" y1="810" x2="1106" y2="810" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="810" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="814" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">20</text>
+<text x="1006" y="806" fill="#64748b" class="mono" font-size="10">19</text>
+<rect x="1106" y="796" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="800" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="814" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO20</text>
+<text x="1188" y="814" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">RESERVED (USB D+)</text>
+<text x="1546" y="814" text-anchor="end" fill="#cbd5e1" font-size="11">Native USB OTG / JTAG</text>
+<line x1="995" y1="845" x2="1106" y2="845" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="988" cy="845" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="849" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">19</text>
+<text x="1006" y="841" fill="#64748b" class="mono" font-size="10">20</text>
+<rect x="1106" y="831" width="450" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3"/>
+<rect x="1110" y="835" width="68" height="20" rx="4" fill="#090d16" stroke="#475569" stroke-width="1"/>
+<text x="1144" y="849" text-anchor="middle" fill="#94a3b8" class="mono" font-size="11" font-weight="700">GPIO19</text>
+<text x="1188" y="849" fill="#94a3b8" class="mono" font-size="12.5" font-weight="700">RESERVED (USB D-)</text>
+<text x="1546" y="849" text-anchor="end" fill="#cbd5e1" font-size="11">Native USB OTG / JTAG</text>
+<line x1="995" y1="880" x2="1106" y2="880" stroke="#64748b" stroke-width="2"/>
+<circle cx="988" cy="880" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="884" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">G</text>
+<text x="1006" y="876" fill="#64748b" class="mono" font-size="10">21</text>
+<rect x="1106" y="866" width="450" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+<rect x="1110" y="870" width="68" height="20" rx="4" fill="#090d16" stroke="#64748b" stroke-width="1"/>
+<text x="1144" y="884" text-anchor="middle" fill="#cbd5e1" class="mono" font-size="11" font-weight="700">GND</text>
+<text x="1188" y="884" fill="#cbd5e1" class="mono" font-size="12.5" font-weight="700">Ground (0V)</text>
+<text x="1546" y="884" text-anchor="end" fill="#cbd5e1" font-size="11">Common reference</text>
+<line x1="995" y1="915" x2="1106" y2="915" stroke="#64748b" stroke-width="2"/>
+<circle cx="988" cy="915" r="7" fill="#1e293b" stroke="#eab308" stroke-width="2.5"/>
+<text x="974" y="919" text-anchor="end" fill="#e2e8f0" class="mono" font-size="12" font-weight="700">G</text>
+<text x="1006" y="911" fill="#64748b" class="mono" font-size="10">22</text>
+<rect x="1106" y="901" width="450" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+<rect x="1110" y="905" width="68" height="20" rx="4" fill="#090d16" stroke="#64748b" stroke-width="1"/>
+<text x="1144" y="919" text-anchor="middle" fill="#cbd5e1" class="mono" font-size="11" font-weight="700">GND</text>
+<text x="1188" y="919" fill="#cbd5e1" class="mono" font-size="12.5" font-weight="700">Ground (0V)</text>
+<text x="1546" y="919" text-anchor="end" fill="#cbd5e1" font-size="11">Common reference</text>
+<rect x="34" y="1032" width="1532" height="146" rx="10" fill="#111827" stroke="#334155" stroke-width="1.5"/>
+<text x="52" y="1056" fill="#f8fafc" font-size="14" font-weight="700">Signal Color Legend</text>
+<rect x="52" y="1068" width="18" height="14" rx="3" fill="#451a03" stroke="#f59e0b" stroke-width="1.5"/>
+<text x="78" y="1080" fill="#cbd5e1" font-size="11.5">Lift Axis (Z)</text>
+<rect x="322" y="1068" width="18" height="14" rx="3" fill="#082f49" stroke="#38bdf8" stroke-width="1.5"/>
+<text x="348" y="1080" fill="#cbd5e1" font-size="11.5">Fence Axis (X) &amp; Spare</text>
+<rect x="592" y="1068" width="18" height="14" rx="3" fill="#3b0764" stroke="#a855f7" stroke-width="1.5"/>
+<text x="618" y="1080" fill="#cbd5e1" font-size="11.5">OLED I2C (SSD1309)</text>
+<rect x="52" y="1096" width="18" height="14" rx="3" fill="#052e16" stroke="#22c55e" stroke-width="1.5"/>
+<text x="78" y="1108" fill="#cbd5e1" font-size="11.5">Encoder &amp; Pushbuttons</text>
+<rect x="322" y="1096" width="18" height="14" rx="3" fill="#4c0519" stroke="#fb7185" stroke-width="1.5"/>
+<text x="348" y="1108" fill="#cbd5e1" font-size="11.5">Safety &amp; Tool Probe</text>
+<rect x="592" y="1096" width="18" height="14" rx="3" fill="#500724" stroke="#ec4899" stroke-width="1.5"/>
+<text x="618" y="1108" fill="#cbd5e1" font-size="11.5">Indicator &amp; RGB LEDs</text>
+<rect x="52" y="1124" width="18" height="14" rx="3" fill="#7f1d1d" stroke="#ef4444" stroke-width="1.5"/>
+<text x="78" y="1136" fill="#cbd5e1" font-size="11.5">Power (3V3 / 5V)</text>
+<rect x="322" y="1124" width="18" height="14" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+<text x="348" y="1136" fill="#cbd5e1" font-size="11.5">Ground / Reset</text>
+<rect x="592" y="1124" width="18" height="14" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="618" y="1136" fill="#cbd5e1" font-size="11.5">Reserved / Blocked (PSRAM / Strap / USB)</text>
+<line x1="885" y1="1046" x2="885" y2="1164" stroke="#334155" stroke-width="1.5"/>
+<text x="905" y="1056" fill="#f59e0b" font-size="14" font-weight="700">Hardware &amp; Wiring Notes (N16R8)</text>
+<text x="905" y="1078" fill="#cbd5e1" font-size="11.5">1. N16R8 OPI PSRAM uses GPIO33-37; GPIO35-37 on J3 are blocked in firmware validation.</text>
+<text x="905" y="1098" fill="#cbd5e1" font-size="11.5">2. All inputs default to active-low + pull-up (configurable in /config.json / Web UI).</text>
+<text x="905" y="1118" fill="#cbd5e1" font-size="11.5">3. Use current-limiting resistors (&lt;=12mA) for 3.3V LEDs, or MOSFET/NPN for 5V/12V/24V.</text>
+<text x="905" y="1138" fill="#cbd5e1" font-size="11.5">4. Shared stepper Enable supported: set pins.fence_enable = 6 (pins.lift_enable).</text>
+<text x="905" y="1158" fill="#cbd5e1" font-size="11.5">5. DevKitC-1 v1.1 moves WS2812 RGB to GPIO38 (v1.0 uses GPIO48); swap in /config.json if needed.</text>
+</svg>

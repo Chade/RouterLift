@@ -1,0 +1,168 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "../core/HomingOrchestrator.hpp"
+#include "../core/MotionController.hpp"
+#include "../core/ProbeOrchestrator.hpp"
+#include "../hal/IndicatorTypes.hpp"
+#include "../hal/InputTypes.hpp"
+#include "../storage/StorageManager.hpp"
+#include "../web/WebApiTypes.hpp"
+#include "IDisplayCanvas.hpp"
+
+namespace RouterLift {
+
+/// Screens and modal overlays managed by UiEngine.
+enum class UiScreen : uint8_t {
+    MainOperating = 0,
+    TopMenu,
+    PresetsMenu,
+    PresetDeleteMenu,
+    ZeroMenu,
+    ToolsMenu,
+    ToolSelectMenu,
+    ToolDeleteMenu,
+    SettingsMenu,
+    WifiMenu,
+    NumberEditor,
+    ConfirmDialog,
+    RecalibratePrompt
+};
+
+/// Desired LED patterns and onboard RGB color computed from UI and system state.
+struct UiLedDirective {
+    LedPattern menuBack = LedPattern::Off;
+    LedPattern axisSwap = LedPattern::Off;
+    LedPattern statusFault = LedPattern::Pulse;
+    LedPattern spindleWarn = LedPattern::Off;
+    RgbColor onboardRgb {180, 100, 0};
+};
+
+/// Resolution-independent OLED UI state machine, menu tree, dialogs, and LED pattern policy.
+class UiEngine {
+public:
+    UiEngine(IDisplayCanvas& canvas,
+             MotionController& controller,
+             HomingOrchestrator& homing,
+             ProbeOrchestrator& probe,
+             StorageManager& storage,
+             IWifiControl* wifi = nullptr);
+
+    /// Processes a single logical input event from InputManager.
+    void handleEvent(const InputEvent& ev, uint32_t nowMs);
+
+    /// Renders the active screen, modal, hold-to-exit bar, and transient toast to IDisplayCanvas.
+    void render(uint32_t nowMs);
+
+    /// True only when TopMenu is active so MenuBack uses hold-to-exit progress semantics.
+    bool wantsMenuExitHoldBar() const;
+
+    /// Computes desired discrete LED patterns and onboard RGB color for IndicatorManager.
+    UiLedDirective computeLedDirective(uint32_t nowMs) const;
+
+    UiScreen screen() const { return screen_; }
+
+private:
+    struct MenuActionItem {
+        std::string label;
+        std::function<void()> onSelect;
+    };
+
+    void enterScreen(UiScreen next, size_t selected = 0);
+    void showToast(const std::string& msg, uint32_t nowMs, bool isSpindleBlock = false);
+    void openNumberEditor(const std::string& title,
+                          const std::string& unit,
+                          float initialValue,
+                          float step,
+                          float minVal,
+                          float maxVal,
+                          UiScreen returnScreen,
+                          std::function<bool(float, std::string&)> onCommit);
+    void openConfirmDialog(const std::string& title,
+                           const std::string& line1,
+                           const std::string& line2,
+                           UiScreen returnScreen,
+                           std::function<void()> onConfirm,
+                           std::function<void()> onCancel = nullptr);
+
+    void handleMainEvent(const InputEvent& ev, const SystemStatusSnapshot& snap, uint32_t nowMs);
+    void handleTopMenuEvent(const InputEvent& ev, uint32_t nowMs);
+    void handleListMenuEvent(const InputEvent& ev, UiScreen backScreen, uint32_t nowMs);
+    void handleNumberEditorEvent(const InputEvent& ev, uint32_t nowMs);
+    void handleConfirmDialogEvent(const InputEvent& ev);
+    void handleRecalibratePromptEvent(const InputEvent& ev, uint32_t nowMs);
+
+    std::vector<MenuActionItem> buildActiveMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildTopMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildPresetsMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildPresetDeleteItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildZeroMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildToolsMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildToolSelectItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildToolDeleteItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildSettingsMenuItems(uint32_t nowMs);
+    std::vector<MenuActionItem> buildWifiMenuItems(uint32_t nowMs);
+    UiScreen parentScreenFor(UiScreen s) const;
+
+    void adjustScroll(size_t itemCount, size_t visibleRows);
+    size_t visibleListRows() const;
+
+    void renderMainOperating(const SystemStatusSnapshot& snap);
+    void renderSequenceProgress(const SystemStatusSnapshot& snap,
+                                const HomingStatus& homing,
+                                const ProbeStatus& probe);
+    void renderEstopOverlay(const SystemStatusSnapshot& snap);
+    void renderListMenu(const char* title,
+                        const std::vector<MenuActionItem>& items,
+                        const char* footerHint);
+    void renderNumberEditor();
+    void renderConfirmDialog();
+    void renderRecalibratePrompt();
+    void renderHoldExitBar();
+    void renderToast(uint32_t nowMs);
+
+    IDisplayCanvas& canvas_;
+    MotionController& controller_;
+    HomingOrchestrator& homing_;
+    ProbeOrchestrator& probe_;
+    StorageManager& storage_;
+    IWifiControl* wifi_ = nullptr;
+
+    UiScreen screen_ = UiScreen::MainOperating;
+    size_t selectedIndex_ = 0;
+    size_t scrollOffset_ = 0;
+
+    bool holdActive_ = false;
+    uint8_t holdProgressPct_ = 0;
+
+    std::string toastText_;
+    uint32_t toastExpireMs_ = 0;
+    uint32_t lastSpindleBlockMs_ = 0;
+    bool hasSpindleBlock_ = false;
+    bool recalPromptHandled_ = false;
+
+    // NumberEditor state
+    std::string editorTitle_;
+    std::string editorUnit_;
+    float editorValue_ = 0.0f;
+    float editorStep_ = 0.1f;
+    float editorMin_ = -100.0f;
+    float editorMax_ = 100.0f;
+    UiScreen editorReturnScreen_ = UiScreen::SettingsMenu;
+    std::function<bool(float, std::string&)> editorOnCommit_;
+
+    // ConfirmDialog state
+    std::string confirmTitle_;
+    std::string confirmLine1_;
+    std::string confirmLine2_;
+    bool confirmYes_ = false;
+    UiScreen confirmReturnScreen_ = UiScreen::MainOperating;
+    std::function<void()> confirmOnYes_;
+    std::function<void()> confirmOnCancel_;
+};
+
+} // namespace RouterLift
