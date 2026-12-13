@@ -594,6 +594,11 @@ void UiEngine::handleQuickMenuEvent(const InputEvent& ev, uint32_t nowMs) {
                 showToast("Hold Back to exit", nowMs);
                 return;
             }
+            if (ev.button == ButtonId::AxisSwap) {
+                const AxisId next = controller_.toggleActiveAxis();
+                showToast(std::string("Axis: ") + axisIdToString(next), nowMs);
+                return;
+            }
             if (ev.button == ButtonId::EncoderSw) {
                 auto items = buildQuickMenuItems(nowMs);
                 if (!items.empty() && selectedIndex_ < items.size() && items[selectedIndex_].onSelect) {
@@ -640,6 +645,13 @@ void UiEngine::handleListMenuEvent(const InputEvent& ev, UiScreen backScreen, ui
             if (items[selectedIndex_].onSelect) {
                 items[selectedIndex_].onSelect();
             }
+        } else if (ev.button == ButtonId::AxisSwap) {
+            const AxisId next = controller_.toggleActiveAxis();
+            if (screen_ == UiScreen::PresetsMenu || screen_ == UiScreen::PresetDeleteMenu) {
+                selectedIndex_ = 0;
+                scrollOffset_ = 0;
+            }
+            showToast(std::string("Axis: ") + axisIdToString(next), nowMs);
         }
     }
 }

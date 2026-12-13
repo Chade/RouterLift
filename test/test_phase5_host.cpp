@@ -984,10 +984,13 @@ void testQuickSelectMenuTilesAndCyclicOrder() {
     h.homing.abort();
     h.tick(240);
 
-    // Swap active axis to Fence -> Home tile now homes Fence only
-    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 242);
+    // Swap active axis to Fence right inside QuickMenu -> LED updates, toast appears, Home tile homes Fence only
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 242);
+    ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 244);
     ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
-    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 244);
+    ASSERT_EQ(h.ui.computeLedDirective(244).axisSwap, LedPattern::SolidOn);
+    ASSERT_TRUE(h.canvas.containsText("Axis: Fence"));
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 246);
     ASSERT_TRUE(h.homing.isActive());
     ASSERT_TRUE(h.backend.fence.homing);
@@ -995,12 +998,28 @@ void testQuickSelectMenuTilesAndCyclicOrder() {
     h.homing.abort();
     h.tick(248);
 
-    // 6. Settings tile (index 3) opens full TopMenu list; MenuBack goes back to QuickMenu
+    // 6. Settings tile (index 3) opens full TopMenu list; AxisSwap works inside TopMenu & submenus
     h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 250);
     h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, -1, 0}, 260);
     h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 270);
     ASSERT_EQ(h.ui.screen(), UiScreen::TopMenu);
-    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 280);
+    ASSERT_TRUE(h.canvas.containsText("Axis: Fence"));
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 272);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Lift);
+    ASSERT_EQ(h.ui.computeLedDirective(272).axisSwap, LedPattern::Off);
+    ASSERT_TRUE(h.canvas.containsText("Axis: Lift"));
+
+    // Inside PresetsMenu -> AxisSwap switches to Fence live
+    h.send({InputEventType::EncoderDelta, ButtonId::EncoderSw, 2, 0}, 274);
+    h.send({InputEventType::ButtonShortPress, ButtonId::EncoderSw, 0, 0}, 276);
+    ASSERT_EQ(h.ui.screen(), UiScreen::PresetsMenu);
+    ASSERT_TRUE(h.canvas.containsText("PRESETS: Lift"));
+    h.send({InputEventType::ButtonShortPress, ButtonId::AxisSwap, 0, 0}, 278);
+    ASSERT_EQ(h.ctrl.snapshot().activeAxis, AxisId::Fence);
+    ASSERT_TRUE(h.canvas.containsText("PRESETS: Fence"));
+
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 279); // PresetsMenu -> TopMenu
+    h.send({InputEventType::ButtonShortPress, ButtonId::MenuBack, 0, 0}, 280); // TopMenu -> QuickMenu
     ASSERT_EQ(h.ui.screen(), UiScreen::QuickMenu);
     h.send({InputEventType::ButtonLongPress, ButtonId::MenuBack, 0, 100}, 290);
     ASSERT_EQ(h.ui.screen(), UiScreen::MainOperating);
