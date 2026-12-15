@@ -2,8 +2,10 @@
 
 #if defined(ESP32) || defined(ARDUINO_ARCH_ESP32)
 
+#include <ESP32_ModularStepper.h>
 #include <array>
 #include <cstdint>
+#include <memory>
 
 #include "../storage/Types.hpp"
 #include "IndicatorTypes.hpp"
@@ -41,6 +43,7 @@ private:
     struct Channel {
         int8_t pin = PIN_UNASSIGNED;
         bool pwmAttached = false;
+        std::unique_ptr<Stepper::ESP32::Pin> digitalPin;
         LedPattern pattern = LedPattern::Off;
         uint8_t lastDuty = 255;
     };

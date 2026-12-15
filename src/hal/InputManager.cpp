@@ -61,31 +61,46 @@ bool InputManager::begin(const SystemConfig& cfg) {
 
     // Pushbuttons (active-low with internal pull-ups)
     const uint32_t nowMs = millis();
-    pinMode(pins_.btnMenuBack, INPUT_PULLUP);
+    menuBackInput_ = makeSwitchInput(
+        pins_.btnMenuBack, true, Stepper::Generic::Pin::PullMode::PullUp);
+    axisSwapInput_ = makeSwitchInput(
+        pins_.btnAxisSwap, true, Stepper::Generic::Pin::PullMode::PullUp);
+    zeroInput_ = makeSwitchInput(
+        pins_.btnZero, true, Stepper::Generic::Pin::PullMode::PullUp);
+
     btnEncoderSw_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
     btnEncoderSw_.reset(encoder_->encoder().isButtonPressed(), nowMs);
     btnMenuBack_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
-    btnMenuBack_.reset(readPinActive(pins_.btnMenuBack, true), nowMs);
+    btnMenuBack_.reset(menuBackInput_.isPressed(), nowMs);
 
-    if (pins_.btnAxisSwap >= 0) {
-        pinMode(pins_.btnAxisSwap, INPUT_PULLUP);
+    if (axisSwapInput_.isValid()) {
         btnAxisSwap_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
-        btnAxisSwap_.reset(readPinActive(pins_.btnAxisSwap, true), nowMs);
+        btnAxisSwap_.reset(axisSwapInput_.isPressed(), nowMs);
     }
-    if (pins_.btnZero >= 0) {
-        pinMode(pins_.btnZero, INPUT_PULLUP);
+    if (zeroInput_.isValid()) {
         btnZero_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
-        btnZero_.reset(readPinActive(pins_.btnZero, true), nowMs);
+        btnZero_.reset(zeroInput_.isPressed(), nowMs);
     }
 
-    // Emergency Stop (hardware ISR + debounced UI tracker)
-    pinMode(pins_.estop, safetyCfg_.estopPullUp ? INPUT_PULLUP : INPUT_PULLDOWN);
+    // Emergency Stop (Pin setup + hardware IRAM ISR + debounced UI tracker)
+    if (pins_.estop >= 0) {
+        const auto estopPull = safetyCfg_.estopPullUp
+            ? Stepper::Generic::Pin::PullMode::PullUp
+            : Stepper::Generic::Pin::PullMode::PullDown;
+        estopPin_ = std::make_unique<Stepper::ESP32::Pin>(
+            static_cast<uint8_t>(pins_.estop),
+            safetyCfg_.estopActiveLow,
+            Stepper::Generic::Pin::IoMode::Input,
+            estopPull);
+    }
     estopDebouncer_.setDebounceMs(15);
-    const bool estopInitial = readPinActive(pins_.estop, safetyCfg_.estopActiveLow);
+    const bool estopInitial = estopPin_ ? estopPin_->isEnabled() : false;
     estopDebouncer_.reset(estopInitial, nowMs);
-    gpio_set_intr_type(static_cast<gpio_num_t>(pins_.estop), GPIO_INTR_ANYEDGE);
-    gpio_isr_handler_add(static_cast<gpio_num_t>(pins_.estop), estopIsrHandler, this);
-    gpio_intr_enable(static_cast<gpio_num_t>(pins_.estop));
+    if (estopPin_) {
+        gpio_set_intr_type(static_cast<gpio_num_t>(pins_.estop), GPIO_INTR_ANYEDGE);
+        gpio_isr_handler_add(static_cast<gpio_num_t>(pins_.estop), estopIsrHandler, this);
+        gpio_intr_enable(static_cast<gpio_num_t>(pins_.estop));
+    }
 
     // If E-Stop is already active on boot, trigger emergency stop immediately.
     if (estopInitial) {
@@ -94,11 +109,27 @@ bool InputManager::begin(const SystemConfig& cfg) {
         Stepper::ESP32::stopEventPost(Stepper::ESP32::StopEventId::EMERGENCY_STOP_EVENT, data);
     }
 
-    // Spindle-Running sensor
-    pinMode(pins_.spindleRun, safetyCfg_.spindleSensorPullUp ? INPUT_PULLUP : INPUT_PULLDOWN);
-    spindleDebouncer_.setDebounceMs(safetyCfg_.spindleDebounceMs);
-    const bool spindleInitial = readPinActive(pins_.spindleRun, safetyCfg_.spindleSensorActiveLow);
-    spindleDebouncer_.reset(spindleInitial, nowMs);
+    // Spindle-Running sensor (ESP32_ModularStepper::ESP32::Switch with async debounce)
+    const auto spindlePull = safetyCfg_.spindleSensorPullUp
+        ? Stepper::Generic::Pin::PullMode::PullUp
+        : Stepper::Generic::Pin::PullMode::PullDown;
+    spindleInput_ = makeSwitchInput(
+        pins_.spindleRun,
+        safetyCfg_.spindleSensorActiveLow,
+        spindlePull,
+        static_cast<uint32_t>(safetyCfg_.spindleDebounceMs) * 1000U);
+    const bool spindleInitial = spindleInput_.isPressed();
+    spindleRunning_.store(spindleInitial);
+    lastSpindleRunning_ = spindleInitial;
+    if (spindleInput_.sw) {
+        spindleInput_.sw->registerCallback(
+            Stepper::Generic::Switch::Edge::Both,
+            Stepper::Generic::Switch::VoidCallback([this]() {
+                if (spindleInput_.sw) {
+                    spindleRunning_.store(spindleInput_.isPressed());
+                }
+            }));
+    }
 
     // Tool-Length Probe using ESP32_ModularStepper::ESP32::Endstop
     const auto pull = probeCfg_.pullUp ? Stepper::Generic::Pin::PullMode::PullUp
@@ -123,8 +154,8 @@ bool InputManager::begin(const SystemConfig& cfg) {
     safetySnapshot_.probeTriggered = lastProbeTriggered_;
     safetySnapshot_.spindleRunning = spindleInitial;
     safetySnapshot_.btnEncoderSwPressed = btnEncoderSw_.isPressed();
-    safetySnapshot_.btnAxisSwapPressed = (pins_.btnAxisSwap >= 0) ? btnAxisSwap_.isPressed() : false;
-    safetySnapshot_.btnZeroPressed = (pins_.btnZero >= 0) ? btnZero_.isPressed() : false;
+    safetySnapshot_.btnAxisSwapPressed = axisSwapInput_.isValid() ? btnAxisSwap_.isPressed() : false;
+    safetySnapshot_.btnZeroPressed = zeroInput_.isValid() ? btnZero_.isPressed() : false;
     initialized_ = true;
     return true;
 }
@@ -140,6 +171,14 @@ void InputManager::shutdown() {
         gpio_intr_disable(g);
         gpio_isr_handler_remove(g);
     }
+    estopPin_.reset();
+
+    menuBackInput_.reset();
+    axisSwapInput_.reset();
+    zeroInput_.reset();
+    spindleInput_.reset();
+    spindleRunning_.store(false);
+    lastSpindleRunning_ = false;
 
     encoder_.reset();
 
@@ -171,18 +210,19 @@ void InputManager::poll(uint32_t nowMs, std::vector<InputEvent>& outEvents) {
 
     const bool encoderSwPressed = encoder_ ? encoder_->encoder().isButtonPressed() : false;
     btnEncoderSw_.update(encoderSwPressed, nowMs, outEvents);
-    btnMenuBack_.update(readPinActive(pins_.btnMenuBack, true), nowMs, outEvents);
-    if (pins_.btnAxisSwap >= 0) {
-        btnAxisSwap_.update(readPinActive(pins_.btnAxisSwap, true), nowMs, outEvents);
+    btnMenuBack_.update(menuBackInput_.isPressed(), nowMs, outEvents);
+    if (axisSwapInput_.isValid()) {
+        btnAxisSwap_.update(axisSwapInput_.isPressed(), nowMs, outEvents);
     }
-    if (pins_.btnZero >= 0) {
-        btnZero_.update(readPinActive(pins_.btnZero, true), nowMs, outEvents);
+    if (zeroInput_.isValid()) {
+        btnZero_.update(zeroInput_.isPressed(), nowMs, outEvents);
     }
     safetySnapshot_.btnEncoderSwPressed = btnEncoderSw_.isPressed();
-    safetySnapshot_.btnAxisSwapPressed = (pins_.btnAxisSwap >= 0) ? btnAxisSwap_.isPressed() : false;
-    safetySnapshot_.btnZeroPressed = (pins_.btnZero >= 0) ? btnZero_.isPressed() : false;
+    safetySnapshot_.btnAxisSwapPressed = axisSwapInput_.isValid() ? btnAxisSwap_.isPressed() : false;
+    safetySnapshot_.btnZeroPressed = zeroInput_.isValid() ? btnZero_.isPressed() : false;
 
-    if (estopDebouncer_.update(readPinActive(pins_.estop, safetyCfg_.estopActiveLow), nowMs)) {
+    const bool estopRaw = estopPin_ ? estopPin_->isEnabled() : false;
+    if (estopDebouncer_.update(estopRaw, nowMs)) {
         safetySnapshot_.estopActive = estopDebouncer_.state();
         outEvents.push_back({
             safetySnapshot_.estopActive ? InputEventType::EstopTriggered
@@ -191,11 +231,13 @@ void InputManager::poll(uint32_t nowMs, std::vector<InputEvent>& outEvents) {
         });
     }
 
-    if (spindleDebouncer_.update(readPinActive(pins_.spindleRun, safetyCfg_.spindleSensorActiveLow), nowMs)) {
-        safetySnapshot_.spindleRunning = spindleDebouncer_.state();
+    const bool spindleNow = spindleRunning_.load();
+    if (spindleNow != lastSpindleRunning_) {
+        lastSpindleRunning_ = spindleNow;
+        safetySnapshot_.spindleRunning = spindleNow;
         outEvents.push_back({
-            safetySnapshot_.spindleRunning ? InputEventType::SpindleStarted
-                                           : InputEventType::SpindleStopped,
+            spindleNow ? InputEventType::SpindleStarted
+                       : InputEventType::SpindleStopped,
             ButtonId::EncoderSw, 0, 0
         });
     }
@@ -211,20 +253,35 @@ void InputManager::poll(uint32_t nowMs, std::vector<InputEvent>& outEvents) {
     }
 }
 
-bool InputManager::readPinActive(int8_t gpio, bool activeLow) const {
+InputManager::SwitchInput InputManager::makeSwitchInput(
+    int8_t gpio,
+    bool inverse,
+    Stepper::Generic::Pin::PullMode pullMode,
+    uint32_t debounceUs) {
+    SwitchInput input;
     if (gpio < 0) {
-        return false;
+        return input;
     }
-    const int level = gpio_get_level(static_cast<gpio_num_t>(gpio));
-    return activeLow ? (level == 0) : (level != 0);
+    input.pin = std::make_unique<Stepper::ESP32::Pin>(
+        static_cast<uint8_t>(gpio),
+        inverse,
+        Stepper::Generic::Pin::IoMode::Input,
+        pullMode);
+    input.sw = std::make_unique<Stepper::ESP32::Switch>(*input.pin);
+    if (debounceUs > 0) {
+        input.sw->setDebounceUs(debounceUs);
+    }
+    return input;
 }
 
 void IRAM_ATTR InputManager::estopIsrHandler(void* arg) {
     auto* self = static_cast<InputManager*>(arg);
-    if (!self || !self->initialized_) {
+    if (!self || !self->initialized_ || self->pins_.estop < 0) {
         return;
     }
-    if (self->readPinActive(self->pins_.estop, self->safetyCfg_.estopActiveLow)) {
+    const int level = gpio_get_level(static_cast<gpio_num_t>(self->pins_.estop));
+    const bool active = self->safetyCfg_.estopActiveLow ? (level == 0) : (level != 0);
+    if (active) {
         Stepper::ESP32::StopEventData data;
         data.targetId = Stepper::ESP32::StopEventData::ALL_TARGETS;
         BaseType_t woken = pdFALSE;

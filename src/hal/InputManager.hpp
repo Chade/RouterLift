@@ -3,6 +3,7 @@
 #if defined(ESP32) || defined(ARDUINO_ARCH_ESP32)
 
 #include <ESP32_ModularStepper.h>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -39,9 +40,26 @@ public:
     void setMenuHoldProgressEnabled(bool enabled);
 
 private:
-    static void IRAM_ATTR estopIsrHandler(void* arg);
+    struct SwitchInput {
+        std::unique_ptr<Stepper::ESP32::Pin> pin;
+        std::unique_ptr<Stepper::ESP32::Switch> sw;
 
-    bool readPinActive(int8_t gpio, bool activeLow) const;
+        bool isValid() const { return pin != nullptr && sw != nullptr; }
+        bool isPressed() const { return sw ? sw->isPressed() : false; }
+        void reset() {
+            if (sw) {
+                sw->unregisterCallback();
+                sw.reset();
+            }
+            pin.reset();
+        }
+    };
+
+    static SwitchInput makeSwitchInput(int8_t gpio,
+                                       bool inverse,
+                                       Stepper::Generic::Pin::PullMode pullMode,
+                                       uint32_t debounceUs = 0);
+    static void IRAM_ATTR estopIsrHandler(void* arg);
 
     bool initialized_ = false;
     uint32_t menuExitHoldMs_ = 700;
@@ -57,10 +75,16 @@ private:
     ButtonGestureTracker btnZero_ {ButtonId::Zero, 20, 700, false};
 
     DebouncedInput estopDebouncer_ {15};
-    DebouncedInput spindleDebouncer_ {50};
+    std::atomic<bool> spindleRunning_ {false};
+    bool lastSpindleRunning_ = false;
     bool lastProbeTriggered_ = false;
     SafetyInputsSnapshot safetySnapshot_ {};
 
+    SwitchInput menuBackInput_;
+    SwitchInput axisSwapInput_;
+    SwitchInput zeroInput_;
+    SwitchInput spindleInput_;
+    std::unique_ptr<Stepper::ESP32::Pin> estopPin_;
     std::unique_ptr<Stepper::ESP32::Pin> probePin_;
     std::unique_ptr<Stepper::ESP32::Endstop> probeEndstop_;
     ProbeCallback probeCallback_;

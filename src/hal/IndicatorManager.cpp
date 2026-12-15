@@ -33,6 +33,7 @@ bool IndicatorManager::begin(const SystemConfig& cfg) {
         channels_[i].pin = pins[i];
         channels_[i].pattern = LedPattern::Off;
         channels_[i].pwmAttached = false;
+        channels_[i].digitalPin.reset();
         channels_[i].lastDuty = 255;
 
         if (pins[i] < 0) {
@@ -43,7 +44,11 @@ bool IndicatorManager::begin(const SystemConfig& cfg) {
             channels_[i].pwmAttached = ledcAttach(gpio, kLedcFreqHz, kLedcResBits);
         }
         if (!channels_[i].pwmAttached) {
-            pinMode(gpio, OUTPUT);
+            channels_[i].digitalPin = std::make_unique<Stepper::ESP32::Pin>(
+                gpio,
+                !cfg_.activeHigh,
+                Stepper::Generic::Pin::IoMode::Output,
+                Stepper::Generic::Pin::PullMode::Floating);
         }
         writeChannel(i, 0);
     }
@@ -70,6 +75,7 @@ void IndicatorManager::shutdown() {
             ledcDetach(static_cast<uint8_t>(channels_[i].pin));
             channels_[i].pwmAttached = false;
         }
+        channels_[i].digitalPin.reset();
         channels_[i].pin = PIN_UNASSIGNED;
     }
 
@@ -127,9 +133,13 @@ void IndicatorManager::writeChannel(size_t idx, uint8_t duty) {
     if (channels_[idx].pwmAttached) {
         const uint8_t hwDuty = cfg_.activeHigh ? duty : static_cast<uint8_t>(255U - duty);
         ledcWrite(gpio, hwDuty);
-    } else {
+    } else if (channels_[idx].digitalPin) {
         const bool on = (duty >= 128U);
-        digitalWrite(gpio, (on == cfg_.activeHigh) ? HIGH : LOW);
+        if (on) {
+            channels_[idx].digitalPin->enable();
+        } else {
+            channels_[idx].digitalPin->disable();
+        }
     }
 }
 
