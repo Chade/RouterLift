@@ -3,7 +3,6 @@
 #if defined(ESP32) || defined(ARDUINO_ARCH_ESP32)
 
 #include <ESP32_ModularStepper.h>
-#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -40,11 +39,9 @@ public:
     void setMenuHoldProgressEnabled(bool enabled);
 
 private:
-    static void IRAM_ATTR encoderIsrHandler(void* arg);
     static void IRAM_ATTR estopIsrHandler(void* arg);
 
     bool readPinActive(int8_t gpio, bool activeLow) const;
-    uint8_t readEncoderAbState() const;
 
     bool initialized_ = false;
     uint32_t menuExitHoldMs_ = 700;
@@ -52,8 +49,7 @@ private:
     SafetyConfig safetyCfg_ {};
     ProbeConfig probeCfg_ {};
 
-    std::atomic<int32_t> encoderClicks_ {0};
-    QuadratureDecoder encoderDecoder_;
+    std::unique_ptr<Stepper::ESP32::QuadratureEncoderAssembly> encoder_;
 
     ButtonGestureTracker btnEncoderSw_ {ButtonId::EncoderSw, 20, 700, false};
     ButtonGestureTracker btnMenuBack_ {ButtonId::MenuBack, 20, 700, true};

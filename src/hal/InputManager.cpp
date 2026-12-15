@@ -25,25 +25,45 @@ bool InputManager::begin(const SystemConfig& cfg) {
         return false;
     }
 
-    // Encoder A/B
-    pinMode(pins_.encoderA, INPUT_PULLUP);
-    pinMode(pins_.encoderB, INPUT_PULLUP);
-    encoderClicks_.store(0, std::memory_order_relaxed);
-    encoderDecoder_.reset(readEncoderAbState());
+    // Encoder A/B and optional integrated pushbutton using ESP32_ModularStepper
+    if (pins_.encoderA < 0 || pins_.encoderB < 0) {
+        return false;
+    }
 
-    gpio_set_intr_type(static_cast<gpio_num_t>(pins_.encoderA), GPIO_INTR_ANYEDGE);
-    gpio_set_intr_type(static_cast<gpio_num_t>(pins_.encoderB), GPIO_INTR_ANYEDGE);
-    gpio_isr_handler_add(static_cast<gpio_num_t>(pins_.encoderA), encoderIsrHandler, this);
-    gpio_isr_handler_add(static_cast<gpio_num_t>(pins_.encoderB), encoderIsrHandler, this);
-    gpio_intr_enable(static_cast<gpio_num_t>(pins_.encoderA));
-    gpio_intr_enable(static_cast<gpio_num_t>(pins_.encoderB));
+    Stepper::Generic::QuadratureEncoderConfig encCfg;
+    encCfg.pinA = {
+        static_cast<uint8_t>(pins_.encoderA),
+        false,
+        Stepper::Generic::Pin::IoMode::Input,
+        Stepper::Generic::Pin::PullMode::PullUp
+    };
+    encCfg.pinB = {
+        static_cast<uint8_t>(pins_.encoderB),
+        false,
+        Stepper::Generic::Pin::IoMode::Input,
+        Stepper::Generic::Pin::PullMode::PullUp
+    };
+    encCfg.button.enabled = (pins_.encoderSw >= 0);
+    if (encCfg.button.enabled) {
+        encCfg.button.pin = {
+            static_cast<uint8_t>(pins_.encoderSw),
+            true,
+            Stepper::Generic::Pin::IoMode::Input,
+            Stepper::Generic::Pin::PullMode::PullUp
+        };
+        encCfg.button.debounceUs = 20000;
+    }
+
+    encoder_ = Stepper::ESP32::QuadratureEncoderAssembly::create(encCfg);
+    if (!encoder_) {
+        return false;
+    }
 
     // Pushbuttons (active-low with internal pull-ups)
     const uint32_t nowMs = millis();
-    pinMode(pins_.encoderSw, INPUT_PULLUP);
     pinMode(pins_.btnMenuBack, INPUT_PULLUP);
     btnEncoderSw_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
-    btnEncoderSw_.reset(readPinActive(pins_.encoderSw, true), nowMs);
+    btnEncoderSw_.reset(encoder_->encoder().isButtonPressed(), nowMs);
     btnMenuBack_.setHoldBehavior(cfg.ui.menuExitHoldMs, false);
     btnMenuBack_.reset(readPinActive(pins_.btnMenuBack, true), nowMs);
 
@@ -115,14 +135,13 @@ void InputManager::shutdown() {
     }
     initialized_ = false;
 
-    const int8_t isrPins[] = {pins_.encoderA, pins_.encoderB, pins_.estop};
-    for (int8_t pin : isrPins) {
-        if (pin >= 0) {
-            const auto g = static_cast<gpio_num_t>(pin);
-            gpio_intr_disable(g);
-            gpio_isr_handler_remove(g);
-        }
+    if (pins_.estop >= 0) {
+        const auto g = static_cast<gpio_num_t>(pins_.estop);
+        gpio_intr_disable(g);
+        gpio_isr_handler_remove(g);
     }
+
+    encoder_.reset();
 
     if (probeEndstop_) {
         probeEndstop_->unregisterCallback();
@@ -145,12 +164,13 @@ void InputManager::poll(uint32_t nowMs, std::vector<InputEvent>& outEvents) {
         return;
     }
 
-    const int32_t clicks = encoderClicks_.exchange(0, std::memory_order_acq_rel);
+    const int32_t clicks = encoder_ ? encoder_->encoder().consumeDelta() : 0;
     if (clicks != 0) {
         outEvents.push_back({InputEventType::EncoderDelta, ButtonId::EncoderSw, clicks, 0});
     }
 
-    btnEncoderSw_.update(readPinActive(pins_.encoderSw, true), nowMs, outEvents);
+    const bool encoderSwPressed = encoder_ ? encoder_->encoder().isButtonPressed() : false;
+    btnEncoderSw_.update(encoderSwPressed, nowMs, outEvents);
     btnMenuBack_.update(readPinActive(pins_.btnMenuBack, true), nowMs, outEvents);
     if (pins_.btnAxisSwap >= 0) {
         btnAxisSwap_.update(readPinActive(pins_.btnAxisSwap, true), nowMs, outEvents);
@@ -197,23 +217,6 @@ bool InputManager::readPinActive(int8_t gpio, bool activeLow) const {
     }
     const int level = gpio_get_level(static_cast<gpio_num_t>(gpio));
     return activeLow ? (level == 0) : (level != 0);
-}
-
-uint8_t InputManager::readEncoderAbState() const {
-    const uint8_t a = gpio_get_level(static_cast<gpio_num_t>(pins_.encoderA)) ? 1U : 0U;
-    const uint8_t b = gpio_get_level(static_cast<gpio_num_t>(pins_.encoderB)) ? 1U : 0U;
-    return static_cast<uint8_t>((a << 1U) | b);
-}
-
-void IRAM_ATTR InputManager::encoderIsrHandler(void* arg) {
-    auto* self = static_cast<InputManager*>(arg);
-    if (!self || !self->initialized_) {
-        return;
-    }
-    const int32_t clicks = self->encoderDecoder_.update(self->readEncoderAbState());
-    if (clicks != 0) {
-        self->encoderClicks_.fetch_add(clicks, std::memory_order_acq_rel);
-    }
 }
 
 void IRAM_ATTR InputManager::estopIsrHandler(void* arg) {

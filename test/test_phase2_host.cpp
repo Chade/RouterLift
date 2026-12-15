@@ -99,29 +99,6 @@ void testButtonGestures() {
     ASSERT_TRUE(sawLong);
 }
 
-void testQuadratureDecoder() {
-    QuadratureDecoder dec;
-    dec.reset(0b00);
-
-    // One full CW detent (00 -> 10 -> 11 -> 01 -> 00) -> +1
-    ASSERT_EQ(dec.update(0b10), 0);
-    ASSERT_EQ(dec.update(0b11), 0);
-    ASSERT_EQ(dec.update(0b01), 0);
-    ASSERT_EQ(dec.update(0b00), 1);
-
-    // One full CCW detent (00 -> 01 -> 11 -> 10 -> 00) -> -1
-    ASSERT_EQ(dec.update(0b01), 0);
-    ASSERT_EQ(dec.update(0b11), 0);
-    ASSERT_EQ(dec.update(0b10), 0);
-    ASSERT_EQ(dec.update(0b00), -1);
-
-    // Bounce back and forth on one edge produces 0 clicks
-    ASSERT_EQ(dec.update(0b10), 0);
-    ASSERT_EQ(dec.update(0b00), 0);
-    ASSERT_EQ(dec.update(0b10), 0);
-    ASSERT_EQ(dec.update(0b00), 0);
-}
-
 void testIndicatorPatterns() {
     IndicatorConfig cfg;
     cfg.brightnessPct = 80; // maxDuty = 204
@@ -183,7 +160,6 @@ void testAxisHelpers() {
 int main() {
     testDebouncedInput();
     testButtonGestures();
-    testQuadratureDecoder();
     testIndicatorPatterns();
     testAxisHelpers();
 

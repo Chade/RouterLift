@@ -181,35 +181,4 @@ private:
     uint8_t lastProgressPct_ = 0;
 };
 
-/// 4-step Gray-code quadrature decoder returning signed detent clicks.
-class QuadratureDecoder {
-public:
-    void reset(uint8_t initialAbState = 0) {
-        prevState_ = initialAbState & 0x03U;
-        accum_ = 0;
-    }
-
-    /// Processes a new 2-bit (A<<1 | B) sample; returns signed detent clicks (-1, 0, +1).
-    int32_t update(uint8_t abState) {
-        static constexpr int8_t kTransitionTable[16] = {
-             0, -1, +1,  0,
-            +1,  0,  0, -1,
-            -1,  0,  0, +1,
-             0, +1, -1,  0
-        };
-        const uint8_t curr = abState & 0x03U;
-        const uint8_t idx = static_cast<uint8_t>((prevState_ << 2U) | curr);
-        prevState_ = curr;
-        accum_ += kTransitionTable[idx];
-
-        const int32_t clicks = accum_ / 4;
-        accum_ -= clicks * 4;
-        return clicks;
-    }
-
-private:
-    uint8_t prevState_ = 0;
-    int32_t accum_ = 0;
-};
-
 } // namespace RouterLift
